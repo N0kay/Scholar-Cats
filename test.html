@@ -143,7 +143,7 @@ function block(t){if(cover&&cover.dataset.t==t)return;unblock();m.inert=true;cov
 function unblock(){clearTimeout(countdownTimer);m.inert=false;if(cover)cover.remove();cover=null}
 
 function leave(){clearInterval(timer);unblock();S=H=T=null;try{sessionStorage.removeItem(KEY)}catch(e){}setClock(2700,'waiting',45);home()}
-function home(){clearInterval(timer);unblock();S=H=null;T=null;setClock(2700,'waiting',45);
+function home(){stopStudentSync();clearInterval(timer);unblock();S=H=null;T=null;setClock(2700,'waiting',45);
  put([btn('Host session',hostSetup),btn('Join session',joinView)],true)}
 
 function hostSetup(){const p=field('Host passcode');p.type='password';const w=el('p');
@@ -159,17 +159,17 @@ function joinView(){const c=field('Session number'),n=field('Your name'),w=el('p
   catch(e){w.textContent=e.message;go.disabled=false}});
  put([el('h2','Join session'),c,n,go,btn('Back',home),w],true)}
 
-async function ping(){if(!S||H)return;const me=S,wasEnded=S.ended,done=S.st==DONE();
+async function pollStudent(sync){const revision=sync.revision,me=S,wasEnded=S.ended,done=S.st==DONE();
  const send=(done||S.ended)&&!S.sent;
  const progress=S.ended?'Time up':done?'Finished':S.st==FIN()?'Test':'Section '+((S.st/2|0)+1)+(S.st%2?' recall':' study');
  let score,answers,recall,wrong;
  if(send){answers=T.slice(0,QN()).map((q,i)=>[q.q,S.ans[i]||'',q.c,S.ans[i]==q.c?'Yes':'No']);score=answers.filter(a=>a[3]=='Yes').length;recall=0;wrong=[];order(FIN()).ids.forEach((id,k)=>{if(S.ans[id]!=T[id].c)wrong.push(k+1)})}
  try{const j=await api({action:'ping',code:me.code,id:me.id,progress,score,answers,recall,wrong:wrong&&wrong.join(',')});
-  if(S!==me)return;
+  if(S!==me||sync!==studentSync)return;
   if(j.questions && S.qn!==j.questions && !S.sent && !Object.keys(S.ans).length){
    S.qn=j.questions;T=build(S.seed);if(S.intro)renderStage();
   }
-  if(typeof j.name==='string')S.name=j.name;
+  if(revision===sync.revision&&typeof j.name==='string')S.name=j.name;
   S.status=j.status;S.minutes=j.minutes;setClock(j.remaining,j.status,j.minutes);
   if(j.saved&&send)S.sent=true;
   if(j.status=='stopped'&&!S.ended){S.ended=true;S.reason=j.remaining===0?'time':'host'}
@@ -177,11 +177,11 @@ async function ping(){if(!S||H)return;const me=S,wasEnded=S.ended,done=S.st==DON
   lastBoard=j.board||[];lastCounts={joined:j.joined,finished:j.finished};
   const w=document.getElementById('wait');if(w)w.textContent='Waiting for others · '+j.finished+' / '+j.joined+' finished';
   const x=document.getElementById('sent');if(x)x.textContent=S.sent?'Score sent to your host.':'Sending your score… keep this page open.';
-  if(S.ended&&!wasEnded){show();return}
+  if(S.ended&&!wasEnded){show();return true}
   if((S.st>=DONE()||S.ended)&&tab=='board')drawTab();
   gate();
-  if(S.ended&&S.sent)clearInterval(timer);
- }catch(e){if(/discarded/.test(e.message)){clearInterval(timer);block('You were removed by the host');return}const x=document.getElementById('sent');if(x&&(S.ended||done))x.textContent='Connection problem. Keep this page open; we will keep trying.'}}
+  return true;
+ }catch(e){if(S!==me||sync!==studentSync)return;if(/discarded/.test(e.message)){stopStudentSync();block('You were removed by the host');return}const x=document.getElementById('sent');if(x&&(S.ended||done))x.textContent='Connection problem. Keep this page open; we will keep trying.'}}
 
 function renderStage(){const st=S.st,FI=FIN(),study=st<FI&&st%2==0,{ids,r}=order(st);
  const title=st==FI?'Test: '+QN()+' questions':'Section '+((st/2|0)+1)+' of '+(FI/2)+': '+(study?'Study':'Recall');
@@ -253,7 +253,7 @@ function hostView(){clearInterval(timer);let data=null,busy=false,settingsSet=fa
  const copyBtn=el('button',null,'small');copyBtn.innerHTML=ICON_COPY+'<span>Copy code</span>';
  copyBtn.onclick=async()=>{await copyText(H.code);copyBtn.querySelector('span').textContent='Copied';setTimeout(()=>{copyBtn.querySelector('span').textContent='Copy code'},1500)};
  const codeRow=el('div',null,'coderow');codeRow.append(el('h1',H.code),copyBtn);
- const act=async(body,ok)=>{try{await api(Object.assign({code:H.code,key:H.key},body));w.textContent=ok;await call('watch')}catch(e){w.textContent=e.message}};
+ const act=async(body,ok)=>{try{await hostAction(body);w.textContent=ok;await call('watch')}catch(e){w.textContent=e.message}};
  const renamePerson=p=>{const n=prompt('New name for this student',p.name);if(n&&n.trim())act({action:'rename',id:p.id,name:n.trim()},'Renamed')};
  const removePerson=p=>{if(confirm('Remove '+p.name+' from this session? Their attempt will be discarded.'))act({action:'remove',id:p.id},'Removed '+p.name)};
  const draw=()=>{state.textContent=words[data.status]||data.status;
@@ -286,7 +286,7 @@ function hostView(){clearInterval(timer);let data=null,busy=false,settingsSet=fa
 function btnSmall(t,f){const b=el('button',t,'small');b.onclick=f;return b}
 
 </script>
-<script src='session.js'></script>
+<script src='session.js?v=2'></script>
 <script>
 // Start: restore a session from this browser, if there is one
 try{const x=JSON.parse(sessionStorage.getItem(KEY));if(x&&x.host)H=x;else if(x&&x.id)S=x}catch(e){}

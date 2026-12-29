@@ -1,8 +1,61 @@
 // Shared student flow for Highlighters and Test.
 let countdownTimer;
+let studentSync;
+
+// Keep the notification private to this activity, session and attempt.
+function nameChannel(code, id) {
+  if (!window.BroadcastChannel) return null;
+  return new BroadcastChannel([KEY, code, id].join(':'));
+}
+
+async function hostAction(body) {
+  const host = H;
+  await api({code: host.code, key: host.key, ...body});
+  if (body.action !== 'rename') return;
+  const channel = nameChannel(host.code, body.id);
+  channel?.postMessage(body.name.slice(0, 40));
+  channel?.close();
+}
+
+function stopStudentSync() {
+  if (!studentSync) return;
+  clearTimeout(studentSync.timeout);
+  studentSync.channel?.close();
+  studentSync = null;
+}
+
+// Never queue multiple spreadsheet requests for the same student.
+async function ping() {
+  const sync = studentSync;
+  if (!sync || !S || H) return;
+  if (sync.pending) return sync.pending;
+  clearTimeout(sync.timeout);
+  const readyToSubmit = S.st === DONE() || S.ended;
+  sync.pending = pollStudent(sync);
+  const success = await sync.pending;
+  if (studentSync !== sync) return;
+  sync.pending = null;
+  if (S.ended && S.sent) return stopStudentSync();
+  if (!readyToSubmit && (S.st === DONE() || S.ended)) return ping();
+  const delay = success && !document.hidden ? 1000 : 6000;
+  sync.timeout = setTimeout(ping, delay);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && studentSync) ping();
+});
 
 function enter() {
   clearInterval(timer);
+  stopStudentSync();
+  const sync = studentSync = {channel: nameChannel(S.code, S.id), revision: 0};
+  if (sync.channel) sync.channel.onmessage = event => {
+    if (sync !== studentSync || typeof event.data !== 'string') return;
+    sync.revision++;
+    S.name = event.data;
+    save();
+    paint();
+  };
   T = build(S.seed);
   S.corrections ??= S.bonus || {};
   delete S.bonus;
@@ -12,7 +65,6 @@ function enter() {
   else put([]);
   gate();
   ping();
-  timer = setInterval(ping, 6000);
 }
 
 function gate() {
