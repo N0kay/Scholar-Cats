@@ -28,6 +28,7 @@ function remember(id) { try{localStorage.setItem(key,id)}catch{} }
 function stored() { try{return localStorage.getItem(key)}catch{return null} }
 function review() {
   daily.replaceChildren(el('h2','Result & Review'),el('p','Your score: '+current.score+' / 5'));
+  if(current.score<5)daily.append(el('p','Type corrections for practice. Your score stays the same.'));
   current.questions.forEach((q,i)=>{
     const card=el('div',undefined,'question');
     card.append(el('strong',(i+1)+'. '+q.q),el('p','Your answer: '+q.answer));

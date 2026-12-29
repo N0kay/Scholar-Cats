@@ -140,7 +140,7 @@ function askLeave(){const o=el('div',null,'modal'),box=el('div',null,'box');
 function block(t){if(cover&&cover.dataset.t==t)return;unblock();m.inert=true;cover=el('div');cover.dataset.t=t;
  cover.style.cssText='position:fixed;inset:0;z-index:2000;background:#0d0b0f;display:flex;align-items:center;justify-content:center;text-align:center;padding:90px 20px 20px';
  cover.append(el('h2',t));document.body.append(cover)}
-function unblock(){m.inert=false;if(cover)cover.remove();cover=null}
+function unblock(){clearTimeout(countdownTimer);m.inert=false;if(cover)cover.remove();cover=null}
 
 function leave(){clearInterval(timer);unblock();S=H=T=null;try{sessionStorage.removeItem(KEY)}catch(e){}setClock(2700,'waiting',45);home()}
 function home(){clearInterval(timer);unblock();S=H=null;T=null;setClock(2700,'waiting',45);
@@ -154,14 +154,10 @@ function hostSetup(){const p=field('Host passcode');p.type='password';const w=el
 function joinView(){const c=field('Session number'),n=field('Your name'),w=el('p');
  const go=btn('Join',async()=>{if(!c.value.trim()||!n.value.trim()){w.textContent='Enter the session number and your name.';return}go.disabled=true;w.textContent='Joining…';
   try{const code=c.value.trim().toUpperCase(),j=await api({action:'join',code,name:n.value});
-   S={seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,bonus:{},rec:{}};
-   T=build(S.seed);setClock(j.remaining,j.status,j.minutes);save();enter()}
+   S={seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,corrections:{},rec:{}};
+   setClock(j.remaining,j.status,j.minutes);save();enter()}
   catch(e){w.textContent=e.message;go.disabled=false}});
  put([el('h2','Join session'),c,n,go,btn('Back',home),w],true)}
-
-function enter(){clearInterval(timer);T=build(S.seed);show();gate();ping();timer=setInterval(ping,6000)}
-function gate(){if(!S||S.ended||S.st==DONE()){unblock();return}
- const t={waiting:'Waiting for the host to start',paused:'Paused by the host'}[S.status];t?block(t):unblock()}
 
 async function ping(){if(!S||H)return;const me=S,wasEnded=S.ended,done=S.st==DONE();
  const send=(done||S.ended)&&!S.sent;
@@ -171,8 +167,9 @@ async function ping(){if(!S||H)return;const me=S,wasEnded=S.ended,done=S.st==DON
  try{const j=await api({action:'ping',code:me.code,id:me.id,progress,score,answers,recall,wrong:wrong&&wrong.join(',')});
   if(S!==me)return;
   if(j.questions && S.qn!==j.questions && !S.sent && !Object.keys(S.ans).length){
-   S.qn=j.questions;T=build(S.seed);renderStage();
+   S.qn=j.questions;T=build(S.seed);if(S.intro)renderStage();
   }
+  if(typeof j.name==='string')S.name=j.name;
   S.status=j.status;S.minutes=j.minutes;setClock(j.remaining,j.status,j.minutes);
   if(j.saved&&send)S.sent=true;
   if(j.status=='stopped'&&!S.ended){S.ended=true;S.reason=j.remaining===0?'time':'host'}
@@ -181,21 +178,10 @@ async function ping(){if(!S||H)return;const me=S,wasEnded=S.ended,done=S.st==DON
   const w=document.getElementById('wait');if(w)w.textContent='Waiting for others · '+j.finished+' / '+j.joined+' finished';
   const x=document.getElementById('sent');if(x)x.textContent=S.sent?'Score sent to your host.':'Sending your score… keep this page open.';
   if(S.ended&&!wasEnded){show();return}
-  if(S.st>=DONE()||S.ended)drawTab();
+  if((S.st>=DONE()||S.ended)&&tab=='board')drawTab();
   gate();
   if(S.ended&&S.sent)clearInterval(timer);
  }catch(e){if(/discarded/.test(e.message)){clearInterval(timer);block('You were removed by the host');return}const x=document.getElementById('sent');if(x&&(S.ended||done))x.textContent='Connection problem. Keep this page open; we will keep trying.'}}
-
-// Countdown before the final test
-function intro(done){m.replaceChildren();const o=el('div',null,'intro'),s=el('div','Test: '+QN()+' questions. No going back.','sub');
- document.body.append(o);const seq=['3','2','1','GO!'];let k=0;
- const step=()=>{o.replaceChildren(el('div',seq[k],'num'),s);k++;if(k<seq.length)setTimeout(step,900);else setTimeout(()=>{o.remove();done()},1100)};
- step()}
-
-function show(){
- if(S.st==DONE()||S.ended){results();if(S.st==DONE())ping();return}
- if(S.st==FIN()&&!S.intro){S.intro=true;save();intro(show);return}
- renderStage()}
 
 function renderStage(){const st=S.st,FI=FIN(),study=st<FI&&st%2==0,{ids,r}=order(st);
  const title=st==FI?'Test: '+QN()+' questions':'Section '+((st/2|0)+1)+' of '+(FI/2)+': '+(study?'Study':'Recall');
@@ -251,20 +237,11 @@ function leaderboardEl(){const N=QN(),d=el('div');d.append(el('h2','Leader board
 function reviewEl(){const N=QN(),d=el('div');d.append(el('h2','Result & Review'));
  if(S.st<FIN()){d.append(el('p','The final test never started, so there is nothing to review.'));return d}
  const idx=[...Array(N).keys()],right=idx.filter(i=>S.ans[i]==T[i].c),wrong=idx.filter(i=>S.ans[i]!=T[i].c);
- const bn=el('p','Right: '+right.length+' · Wrong: '+wrong.length+' · Corrections: '+Object.keys(S.bonus||{}).length,'small');bn.id='bonusnum';d.append(bn);
+ d.append(el('p','Right: '+right.length+' · Wrong: '+wrong.length,'small'));
+ if(wrong.length)d.append(el('p','Type corrections for practice. Your score stays the same.','small'));
  right.forEach(i=>{const q=el('div',null,'q');q.append(el('b',(i+1)+'. '+T[i].q),el('p','Your answer: '+S.ans[i],'correct'));d.append(q)});
  if(wrong.length){d.append(el('h2','What you missed'));wrong.forEach(i=>d.append(missedItem(T[i],i)))}
  return d}
-function missedItem(q,i){const d=el('div',null,'q');const inp=el('input');inp.placeholder='Type the correct answer';
- inp.style.cssText='font:inherit;padding:8px;width:min(100%,380px);background:#0d0b0f;color:#fff4e0;border:1px solid #662332;margin-right:8px';
- const res=el('p',null,'tiny');
- const check=btn('Check',()=>{if(norm(inp.value)&&norm(inp.value)==norm(q.c)){S.bonus=S.bonus||{};S.bonus[i]=true;save();res.textContent='Correction saved for this session';inp.disabled=true;check.disabled=true;
-   const bn=document.getElementById('bonusnum');if(bn)bn.textContent=bn.textContent.replace(/Corrections: \d+/,'Corrections: '+Object.keys(S.bonus).length)}
-  else res.textContent='Not quite. Try again.'});
- if(S.bonus&&S.bonus[i]){inp.value=q.c;inp.disabled=true;check.disabled=true;res.textContent='Correction saved'}
- d.append(el('b',(i+1)+'. '+q.q),el('p','Your answer: '+(S.ans[i]||'No answer')),el('p','Correct answer: '+q.c+(q.fix?' ('+q.fix+')':''),'correct'),inp,check,res);
- return d}
-
 // Host screen
 const ICON_COPY='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
 function copyText(txt){return navigator.clipboard.writeText(txt).catch(()=>{const a=el('textarea');a.value=txt;document.body.append(a);a.select();document.execCommand('copy');a.remove()})}
@@ -308,7 +285,10 @@ function hostView(){clearInterval(timer);let data=null,busy=false,settingsSet=fa
  call('watch');timer=setInterval(()=>call('watch'),5000)}
 function btnSmall(t,f){const b=el('button',t,'small');b.onclick=f;return b}
 
+</script>
+<script src='session.js'></script>
+<script>
 // Start: restore a session from this browser, if there is one
 try{const x=JSON.parse(sessionStorage.getItem(KEY));if(x&&x.host)H=x;else if(x&&x.id)S=x}catch(e){}
-if(H)hostView();else if(S){T=build(S.seed);enter()}else home();
+if(H)hostView();else if(S)enter();else home();
 </script></body></html>

@@ -4,7 +4,7 @@ body.home { background:var(--bg); color:var(--text) }
 body.home main { width:min(92%,1280px); padding:0; min-height:calc(100svh - 67px); display:grid; align-items:center; grid-template-columns:1.2fr 1fr; gap:6vw }
 body.home header { padding:0; border:0; position:relative; display:block; isolation:isolate }
 body.home header img,body.home header div { display:none }
-body.home header::before { content:""; display:block; width:100%; aspect-ratio:1.24; background:url(assets/team.webp) center/cover; filter:grayscale(1) contrast(1.14) sepia(.2); border-bottom:4px solid var(--accent) }
+body.home header::before { content:""; display:block; width:100%; aspect-ratio:1.24; background:url(assets/highlighters.webp) center/cover; filter:grayscale(1) contrast(1.14) sepia(.2); border-bottom:4px solid var(--accent) }
 body.home header::after { content:"Highlighters"; position:absolute; inset:auto 0 0; text-transform:uppercase; font:clamp(38px,5vw,80px)/1 var(--display); color:#fff4e0; padding:24% 5% 5%; background:linear-gradient(transparent,#0d0b0fde) }
 body.home #m { position:static; padding:32px 0; min-width:0; gap:14px; width:100% }
 body.home #m button,body.home #m input { width:min(100%,340px);margin:0!important;border-radius:4px }
@@ -23,3 +23,11 @@ body.home #m p { margin:0 }
 body.home .unit-credit { display:block; width:min(92%,1280px);padding:10px 0 18px;margin:auto; color:var(--muted);font:13px var(--label) }
 
 body.testing.home header::after{content:"Test"}
+body.testing.home header::before{background-image:url(assets/test.webp);background-position:42% 20%}
+body.live #ci{white-space:normal;overflow-wrap:anywhere;text-transform:none}
+#rc .q input{font:inherit;padding:8px;width:min(100%,380px);background:#0d0b0f;color:#fff4e0;border:1px solid #662332;margin-right:8px}
+@media(max-width:780px){
+ body.live #clock{grid-template-columns:1fr;gap:2px}
+ body.live #ci{justify-self:center;text-align:center;font-size:12px}
+ body.live #ct{font-size:24px}
+}
