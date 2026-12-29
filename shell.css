@@ -1,0 +1,55 @@
+/* Chapter Five: black paper, ivory type and crimson registration marks. */
+:root {
+  color-scheme:dark;
+  --bg:#0d0b0f; --side:#110e12; --card:#171418; --card-2:#221c21; --input:#100e11;
+  --line:#392d34; --text:#fff4e0; --muted:#bcb0b2;
+  --accent:#ec334c; --accent-ink:#fff8ed; --accent-h:#ce2141; --accent-soft:#3f1522;
+  --red:#ff576c; --rule:#83142d; --action:#bb1d3b; --body:#eee4de;
+  --shadow:0 10px 28px #0007;
+  --good:#96d6b7; --warn:#f6c987; --bad:#ff7586;
+  --display:Impact,Anton,"Arial Narrow",sans-serif;
+  --label:Bahnschrift,"Segoe UI",sans-serif;
+}
+html[data-theme="light"] {
+  color-scheme:light;
+  --bg:#f6efe5; --side:#fff9ef; --card:#fffbf4; --card-2:#f1e8df; --input:#fffdf8;
+  --line:#d7cac1; --text:#191116; --muted:#69585e; --body:#35232a;
+  --accent:#bb1839; --accent-ink:#fff9ea; --accent-soft:#f7dce0; --accent-h:#8b1331;
+  --red:#b41d38; --rule:#9e1733; --action:#aa1433;
+  --shadow:0 8px 20px #36212a12;
+  --good:#176642; --warn:#8d4c14; --bad:#a5112a;
+}
+@font-face{font-family:Anton;src:url(assets/anton.ttf);font-display:swap}
+*{box-sizing:border-box}
+.wrap{width:min(92%,1480px);margin:auto}
+.mast{position:relative;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);color:var(--text)}
+.mast .wrap,.wordmark,.mast a,.tabs-site{display:flex;align-items:center}
+.mast .wrap{gap:clamp(16px,3.6vw,70px);height:66px;justify-content:space-between}
+.mast a{text-decoration:none;color:inherit}
+.wordmark{font:24px/1 var(--display);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.wordmark span{color:var(--accent);margin-left:.2em}
+.wordmark img{object-fit:contain;width:40px;height:44px;margin-right:11px}
+.tabs-site{align-self:stretch;gap:clamp(18px,3vw,48px);margin-left:auto}
+.tabs-site a,.mast button{font:600 13px/1 var(--label);letter-spacing:1.2px;text-transform:uppercase;gap:9px;color:var(--muted);padding:0 4px;height:100%;transition:background .16s,color .16s,box-shadow .16s}
+.mast svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mast button{background:transparent;cursor:pointer;border:0;display:grid;place-items:center;margin:0;width:36px}
+.tabs-site a:hover,.mast button:hover{color:var(--red);background:var(--card)}
+.tabs-site [aria-current=page]{color:var(--text);box-shadow:inset 0 -3px var(--accent)}
+.tabs-site [aria-current=page] svg{color:var(--accent)}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+@media(max-width:860px){
+ .mast .wrap{flex-wrap:wrap;gap:0;height:auto}
+ .wordmark{padding:8px 0;font-size:21px}
+ .wordmark img{height:36px;width:34px}
+ .mast button{height:42px}
+ .tabs-site{order:3;width:100%;height:44px;gap:0;justify-content:space-between}
+ .tabs-site a{font-size:12px;letter-spacing:.7px}
+}
+@media(max-width:550px){
+ .tabs-site a{font-size:clamp(10px,2.8vw,12px);letter-spacing:.4px;padding:0 1px}
+ .tabs-site svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .mast a,.mast button,.home button,.home input{transition:none!important}
+ .intro,.intro *{animation:none!important}
+}

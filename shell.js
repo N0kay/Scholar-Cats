@@ -1,0 +1,45 @@
+(() => {
+  const highlighters = document.body.classList.contains('highlighters');
+  const links = [
+    ['home', 'Home', '<path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/>'],
+    ['library', 'Library', '<path d="M4 4v16M9 4v16m5-15 5 15M14 4l5 16"/>'],
+    ['highlighters', 'Highlighters', '<path d="m6 13 9-10 6 6-10 9-5-5Zm2 3-3 3h5l1-2M3 21h12"/>'],
+    ['test', 'Test', '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zm0 9 2 2 4-4m-6 7h6"/>'],
+    ['quick-hits', 'Quick Hits', '<path d="M14 2 4 14h7l-1 8 10-13h-7l1-7Z"/>']
+  ];
+  const nav = document.createElement('nav');
+  nav.className = 'mast';
+  nav.setAttribute('aria-label', 'Scholar Cats');
+  const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
+  const library = highlighters ? 'index.html' : '';
+  const logo = '<a class="wordmark" href="' + library + '#home"><img src="assets/cat.png" alt="">Scholar <span>Cats</span></a>';
+  const tabs = links.map(([id,title,shape]) => {
+    const target = id === 'highlighters' ? 'highlighters.html' : library + '#' + id;
+    return '<a href="' + target + '" data-page="' + id + '">' + icon(shape) + title + '</a>';
+  }).join('');
+  nav.innerHTML = '<div class="wrap">' + logo + '<div class="tabs-site">' + tabs + '</div><button type="button" aria-label="Switch to light theme"></button></div>';
+  document.body.prepend(nav);
+  function active() {
+    const id = highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
+    const page = links.some(link => link[0] === id) ? id : 'home';
+    for (const a of nav.querySelectorAll('[data-page]')) {
+      if (a.dataset.page === page) a.setAttribute('aria-current','page');
+      else a.removeAttribute('aria-current');
+    }
+  }
+  active();
+  window.addEventListener('hashchange', active);
+  const theme = nav.querySelector('button');
+  function apply(light) {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    nav.querySelector('img').src = light ? 'assets/cat-light.png' : 'assets/cat.png';
+    theme.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
+    theme.innerHTML = icon(light ? '<path d="M20 14a9 9 0 0 1-10-11A9.2 9.2 0 1 0 20 14Z"/>' :
+      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>');
+  }
+  theme.onclick = () => {
+    apply(document.documentElement.dataset.theme !== 'light');
+    try { localStorage.setItem('scholar-theme',document.documentElement.dataset.theme); } catch {}
+  };
+  try { apply(localStorage.getItem('scholar-theme') === 'light'); } catch { apply(false); }
+})();

@@ -1,0 +1,506 @@
+const chapters = [
+  {
+    "unit": 1,
+    "chapter": 1,
+    "title": "Introduction to NJROTC",
+    "folder": "TEXTBOOKS/NS1/Unit 1/Chapter 1",
+    "reels": [
+      {
+        "title": "Where JROTC started",
+        "duration": 37.41
+      },
+      {
+        "title": "Why there is a Navy JROTC",
+        "duration": 43.51
+      },
+      {
+        "title": "The NJROTC chain of command",
+        "duration": 40.18
+      },
+      {
+        "title": "SNSI vs NSI",
+        "duration": 39.59
+      },
+      {
+        "title": "The mission and ten goals",
+        "duration": 44.64
+      },
+      {
+        "title": "Who can join and disenrollment",
+        "duration": 43.87
+      },
+      {
+        "title": "Honor, courage, commitment",
+        "duration": 36.34
+      },
+      {
+        "title": "Commitment in action",
+        "duration": 45.81
+      },
+      {
+        "title": "Four behaviors that break the core values",
+        "duration": 48.12
+      },
+      {
+        "title": "LATAR",
+        "duration": 33.33
+      },
+      {
+        "title": "Your four years of naval science",
+        "duration": 48.91
+      },
+      {
+        "title": "Drill team and color guard",
+        "duration": 39.14
+      },
+      {
+        "title": "Marksmanship and national competitions",
+        "duration": 44.94
+      },
+      {
+        "title": "Orienteering SeaPerch and CyberPatriot",
+        "duration": 41.08
+      },
+      {
+        "title": "Physical fitness and the ribbon",
+        "duration": 34.44
+      },
+      {
+        "title": "Dining in vs dining out",
+        "duration": 45.77
+      },
+      {
+        "title": "Orientation trips",
+        "duration": 43.85
+      },
+      {
+        "title": "Leadership academy",
+        "duration": 53.37
+      },
+      {
+        "title": "What discipline really means",
+        "duration": 44.75
+      },
+      {
+        "title": "NJROTC is a leadership lab",
+        "duration": 30.35
+      },
+      {
+        "title": "Military career help and chapter recap",
+        "duration": 45.58
+      }
+    ]
+  },
+  {
+    "unit": 1,
+    "chapter": 2,
+    "title": "Career planning",
+    "folder": "TEXTBOOKS/NS1/Unit 1/Chapter 2",
+    "reels": [
+      {
+        "title": "Job vs career",
+        "duration": 31.12
+      },
+      {
+        "title": "Know yourself",
+        "duration": 30.07
+      },
+      {
+        "title": "Aptitudes and abilities",
+        "duration": 39.95
+      },
+      {
+        "title": "Interests",
+        "duration": 37.05
+      },
+      {
+        "title": "Values and temperament",
+        "duration": 29.84
+      },
+      {
+        "title": "Private vs public sector",
+        "duration": 33.31
+      },
+      {
+        "title": "Place pace and pay",
+        "duration": 28.64
+      },
+      {
+        "title": "The Navy as a career",
+        "duration": 35.75
+      },
+      {
+        "title": "The naval academy",
+        "duration": 31.88
+      },
+      {
+        "title": "NROTC in college",
+        "duration": 35.32
+      },
+      {
+        "title": "Advanced enlistment",
+        "duration": 29.28
+      },
+      {
+        "title": "The advanced programs",
+        "duration": 38.31
+      },
+      {
+        "title": "Electronics and technical",
+        "duration": 41.74
+      },
+      {
+        "title": "More careers in the Navy",
+        "duration": 26.79
+      },
+      {
+        "title": "Four keys to school success",
+        "duration": 33.51
+      },
+      {
+        "title": "Where to study",
+        "duration": 36.21
+      },
+      {
+        "title": "When to study",
+        "duration": 37.0
+      },
+      {
+        "title": "Four study guidelines",
+        "duration": 31.48
+      },
+      {
+        "title": "Ok4r study method",
+        "duration": 35.81
+      },
+      {
+        "title": "PQRST study method",
+        "duration": 33.61
+      },
+      {
+        "title": "Tests and stress",
+        "duration": 34.93
+      },
+      {
+        "title": "Test taking moves",
+        "duration": 33.19
+      },
+      {
+        "title": "Essay tests",
+        "duration": 31.24
+      },
+      {
+        "title": "Four types of listening",
+        "duration": 35.45
+      },
+      {
+        "title": "Five listening techniques",
+        "duration": 27.02
+      },
+      {
+        "title": "Note taking",
+        "duration": 36.88
+      },
+      {
+        "title": "Traits of successful students",
+        "duration": 33.42
+      }
+    ]
+  },
+  {
+    "unit": 1,
+    "chapter": 3,
+    "title": "Motivation",
+    "folder": "TEXTBOOKS/NS1/Unit 1/Chapter 3",
+    "reels": [
+      {
+        "title": "What is motivation",
+        "duration": 36.24
+      },
+      {
+        "title": "Maslow’s 5 levels",
+        "duration": 32.62
+      },
+      {
+        "title": "Your stomach vs your GPA",
+        "duration": 29.91
+      },
+      {
+        "title": "Level 2 safety",
+        "duration": 31.1
+      },
+      {
+        "title": "Level 3 belonging",
+        "duration": 27.37
+      },
+      {
+        "title": "Level 4 esteem",
+        "duration": 29.97
+      },
+      {
+        "title": "Level 5 self actualization",
+        "duration": 40.23
+      },
+      {
+        "title": "You can’t skip levels",
+        "duration": 34.75
+      },
+      {
+        "title": "The TOAST report",
+        "duration": 30.34
+      },
+      {
+        "title": "How to lose your TOAST privileges",
+        "duration": 24.28
+      },
+      {
+        "title": "Intrinsic motivation",
+        "duration": 37.61
+      },
+      {
+        "title": "Extrinsic motivation",
+        "duration": 29.42
+      },
+      {
+        "title": "The 10 speed bike",
+        "duration": 38.48
+      },
+      {
+        "title": "The positive approach",
+        "duration": 32.23
+      },
+      {
+        "title": "Discipline is not revenge",
+        "duration": 35.28
+      },
+      {
+        "title": "NJROTC rewards",
+        "duration": 36.91
+      },
+      {
+        "title": "Coach vs mentor",
+        "duration": 26.84
+      },
+      {
+        "title": "Mentor vs protege",
+        "duration": 33.81
+      },
+      {
+        "title": "6 jobs of a mentor",
+        "duration": 30.93
+      },
+      {
+        "title": "6 red flags of a bad mentor",
+        "duration": 22.91
+      },
+      {
+        "title": "Mentor boundaries",
+        "duration": 39.94
+      },
+      {
+        "title": "Why mentors fail",
+        "duration": 29.01
+      },
+      {
+        "title": "Active listening",
+        "duration": 33.22
+      },
+      {
+        "title": "Lead anywhere",
+        "duration": 30.19
+      },
+      {
+        "title": "Lead by example",
+        "duration": 28.78
+      },
+      {
+        "title": "Lead by imitation",
+        "duration": 32.15
+      },
+      {
+        "title": "Lead by consensus",
+        "duration": 35.41
+      },
+      {
+        "title": "Grade your leadership",
+        "duration": 41.41
+      },
+      {
+        "title": "Chapter 3 rapid fire",
+        "duration": 49.6
+      }
+    ]
+  },
+  {
+    "unit": 1,
+    "chapter": 4,
+    "title": "Relationships",
+    "folder": "TEXTBOOKS/NS1/Unit 1/Chapter 4",
+    "reels": [
+      {
+        "title": "Respect earned or given",
+        "duration": 23.07
+      },
+      {
+        "title": "Personal dignity",
+        "duration": 27.14
+      },
+      {
+        "title": "Courtesy checklist",
+        "duration": 25.24
+      },
+      {
+        "title": "Professional respect",
+        "duration": 26.13
+      },
+      {
+        "title": "Tolerance two way street",
+        "duration": 24.81
+      },
+      {
+        "title": "What is prejudice",
+        "duration": 27.54
+      },
+      {
+        "title": "4 causes of prejudice",
+        "duration": 24.34
+      },
+      {
+        "title": "Discrimination and stereotypes",
+        "duration": 24.68
+      },
+      {
+        "title": "Religious respect and diversity",
+        "duration": 24.81
+      },
+      {
+        "title": "Gender stereotypes",
+        "duration": 23.4
+      },
+      {
+        "title": "The magnet rule",
+        "duration": 25.3
+      },
+      {
+        "title": "Remember the Titans 1971",
+        "duration": 29.04
+      },
+      {
+        "title": "8 team effectiveness moves",
+        "duration": 25.81
+      },
+      {
+        "title": "3 types of group conflict",
+        "duration": 23.38
+      },
+      {
+        "title": "4 ways people handle conflict",
+        "duration": 28.31
+      },
+      {
+        "title": "Chapter 4 rapid fire",
+        "duration": 41.17
+      }
+    ]
+  },
+  {
+    "unit": 2,
+    "chapter": 5,
+    "title": "Attitudes and emotions",
+    "folder": "TEXTBOOKS/NS1/Unit 2/Chapter 5",
+    "reels": [
+      {
+        "title": "The silent squad",
+        "duration": 19.03
+      },
+      {
+        "title": "One more try",
+        "duration": 16.7
+      },
+      {
+        "title": "Last pick",
+        "duration": 18.37
+      },
+      {
+        "title": "Same words",
+        "duration": 18.37
+      },
+      {
+        "title": "The group chat",
+        "duration": 17.73
+      },
+      {
+        "title": "The better invite",
+        "duration": 18.03
+      },
+      {
+        "title": "The empty spot",
+        "duration": 17.27
+      },
+      {
+        "title": "Blame the wind",
+        "duration": 18.33
+      },
+      {
+        "title": "Who moved it",
+        "duration": 17.17
+      },
+      {
+        "title": "Mood or emotion",
+        "duration": 17.4
+      },
+      {
+        "title": "The cleanest car",
+        "duration": 18.5
+      }
+    ]
+  },
+  {
+    "unit": 3,
+    "chapter": 1,
+    "title": "Citizenship and responsibility",
+    "folder": "TEXTBOOKS/NS1/Unit 3/Chapter 1",
+    "reels": [
+      {
+        "title": "Watch the Wire",
+        "duration": 16.47
+      },
+      {
+        "title": "What do you owe?",
+        "duration": 16.5
+      },
+      {
+        "title": "Choices or Time?",
+        "duration": 17.03
+      },
+      {
+        "title": "Lights Out",
+        "duration": 15.0
+      },
+      {
+        "title": "Fair or Unfair?",
+        "duration": 15.53
+      },
+      {
+        "title": "No Bus to Drill?",
+        "duration": 17.1
+      },
+      {
+        "title": "Twenty Minutes",
+        "duration": 16.5
+      },
+      {
+        "title": "One Room?",
+        "duration": 20.97
+      },
+      {
+        "title": "After a Veto",
+        "duration": 17.2
+      },
+      {
+        "title": "United Flight 93",
+        "duration": 22.67
+      }
+    ]
+  }
+];
