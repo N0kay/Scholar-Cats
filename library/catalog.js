@@ -530,5 +530,137 @@ const chapters = [
         "duration": 25.0
       }
     ]
+  },
+  {
+    "unit": 3,
+    "chapter": 2,
+    "title": "Foundations of US Government",
+    "folder": "TEXTBOOKS/NS1/Unit 3/Chapter 2",
+    "reels": [
+      {
+        "title": "Why July fourth?",
+        "duration": 26.42
+      },
+      {
+        "title": "Rights and consent",
+        "duration": 25.54
+      },
+      {
+        "title": "A weak union",
+        "duration": 26.76
+      },
+      {
+        "title": "A convention",
+        "duration": 26.5
+      },
+      {
+        "title": "A new framework",
+        "duration": 26.21
+      },
+      {
+        "title": "Who can change it?",
+        "duration": 23.67
+      },
+      {
+        "title": "A veto check",
+        "duration": 19.13
+      },
+      {
+        "title": "Five freedoms",
+        "duration": 21.29
+      },
+      {
+        "title": "A fair process",
+        "duration": 28.96
+      },
+      {
+        "title": "Limits and powers",
+        "duration": 22.97
+      },
+      {
+        "title": "Citizenship amendments",
+        "duration": 30.62
+      },
+      {
+        "title": "Amendment brawl",
+        "duration": 22.0
+      },
+      {
+        "title": "Civil or criminal?",
+        "duration": 24.05
+      },
+      {
+        "title": "Voting changes",
+        "duration": 20.77
+      },
+      {
+        "title": "More amendments",
+        "duration": 25.67
+      },
+      {
+        "title": "Three branches",
+        "duration": 23.64
+      }
+    ]
+  },
+  {
+    "unit": 3,
+    "chapter": 3,
+    "title": "National Defense",
+    "folder": "TEXTBOOKS/NS1/Unit 3/Chapter 3",
+    "reels": [
+      {
+        "title": "Who is in charge?",
+        "duration": 22.42
+      },
+      {
+        "title": "Advice and authority",
+        "duration": 27.41
+      },
+      {
+        "title": "Two kinds of organization",
+        "duration": 26.28
+      },
+      {
+        "title": "Support at sea",
+        "duration": 26.48
+      },
+      {
+        "title": "Army roles",
+        "duration": 24.14
+      },
+      {
+        "title": "Air and space",
+        "duration": 25.33
+      },
+      {
+        "title": "A safer port",
+        "duration": 23.53
+      },
+      {
+        "title": "Joint service review",
+        "duration": 23.83
+      },
+      {
+        "title": "National defense brawl",
+        "duration": 18.8
+      },
+      {
+        "title": "Who answers to whom?",
+        "duration": 21.27
+      },
+      {
+        "title": "Operating or shore?",
+        "duration": 22.21
+      },
+      {
+        "title": "Navy mission",
+        "duration": 21.78
+      },
+      {
+        "title": "Five question review",
+        "duration": 22.2
+      }
+    ]
   }
 ];

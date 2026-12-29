@@ -5,7 +5,7 @@ const book = $('#book');
 const search = $('#search');
 const dialog = $('dialog');
 const video = $('video');
-const photos = ["intro.webp", "careers.webp", "motivation.webp", "relationships.webp", "attitudes.webp", "citizenship.webp"];
+const photos = ["intro.webp", "careers.webp", "motivation.webp", "relationships.webp", "attitudes.webp", "citizenship.webp", "unit3-ch2.webp", "unit3-ch3.webp"];
 const pad = n => String(n).padStart(2,'0');
 const clock = n => Math.floor(n / 60) + ':' + pad(Math.floor(n % 60));
 const duration = list => list.reduce((total,reel) => total + reel.duration,0);
