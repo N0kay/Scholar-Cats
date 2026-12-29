@@ -462,44 +462,72 @@ const chapters = [
     "folder": "TEXTBOOKS/NS1/Unit 3/Chapter 1",
     "reels": [
       {
-        "title": "Watch the Wire",
-        "duration": 16.47
+        "title": "Who owes whom?",
+        "duration": 18.53
       },
       {
-        "title": "What do you owe?",
-        "duration": 16.5
+        "title": "Two Latin clues",
+        "duration": 19.87
       },
       {
-        "title": "Choices or Time?",
+        "title": "Who gets a say?",
+        "duration": 22.2
+      },
+      {
+        "title": "Who sets the limit?",
+        "duration": 19.67
+      },
+      {
+        "title": "The losing vote",
+        "duration": 21.53
+      },
+      {
+        "title": "Who paid for it?",
+        "duration": 20.53
+      },
+      {
+        "title": "The screenshot",
+        "duration": 20.87
+      },
+      {
+        "title": "No ride to drill?",
+        "duration": 19.7
+      },
+      {
+        "title": "Who runs practice?",
         "duration": 17.03
       },
       {
-        "title": "Lights Out",
-        "duration": 15.0
+        "title": "Give it back",
+        "duration": 26.3
       },
       {
-        "title": "Fair or Unfair?",
-        "duration": 15.53
+        "title": "One official faith?",
+        "duration": 26.03
       },
       {
-        "title": "No Bus to Drill?",
-        "duration": 17.1
+        "title": "Nobody saw it",
+        "duration": 21.3
       },
       {
-        "title": "Twenty Minutes",
-        "duration": 16.5
+        "title": "Who gave permission?",
+        "duration": 18.9
       },
       {
-        "title": "One Room?",
-        "duration": 20.97
+        "title": "Three jobs",
+        "duration": 22.2
       },
       {
-        "title": "After a Veto",
-        "duration": 17.2
+        "title": "One giant vote?",
+        "duration": 25.67
       },
       {
         "title": "United Flight 93",
-        "duration": 22.67
+        "duration": 23.03
+      },
+      {
+        "title": "Beat the buzzer",
+        "duration": 25.0
       }
     ]
   }
