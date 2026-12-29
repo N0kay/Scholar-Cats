@@ -10,16 +10,59 @@ function nameChannel(code, id) {
 
 async function hostAction(body) {
   const host = H;
-  await api({code: host.code, key: host.key, ...body});
-  if (body.action !== 'rename') return;
-  const channel = nameChannel(host.code, body.id);
-  channel?.postMessage(body.name.slice(0, 40));
-  channel?.close();
+  const request = {code: host.code, key: host.key, ...body};
+  if (body.action !== 'rename') return api(request);
+  const local = nameChannel(host.code, body.id);
+  const remote = hostLinks.get(body.id)?.channel;
+  const name = body.name.slice(0, 40);
+  function notify(stage) {
+    const message = JSON.stringify({stage, name});
+    local?.postMessage(message);
+    if (remote?.readyState === 'open') {
+      try { remote.send(message); } catch { /* The next ping will reconcile. */ }
+    }
+  }
+  notify('preview');
+  try {
+    await api(request);
+    notify('saved');
+  } catch (error) {
+    notify('cancel');
+    throw error;
+  } finally {
+    local?.close();
+  }
+}
+
+function receiveRename(sync, event) {
+  if (sync !== studentSync || typeof event.data !== 'string') return;
+  let message;
+  try { message = JSON.parse(event.data); } catch { return; }
+  const {stage, name} = message || {};
+  if (typeof name !== 'string' || !name || name.length > 40) return;
+  clearTimeout(sync.previewTimeout);
+  sync.revision++;
+  sync.preview = null;
+  if (stage === 'preview') {
+    // A failed save or a lost connection must not leave a provisional name up.
+    sync.preview = name;
+    sync.previewTimeout = setTimeout(() => {
+      sync.preview = null;
+      paint();
+      ping();
+    }, 30000);
+  } else if (stage === 'saved') {
+    S.name = name;
+    save();
+  }
+  paint();
 }
 
 function stopStudentSync() {
   if (!studentSync) return;
   clearTimeout(studentSync.timeout);
+  clearTimeout(studentSync.previewTimeout);
+  studentSync.link?.close();
   studentSync.channel?.close();
   studentSync = null;
 }
@@ -49,13 +92,8 @@ function enter() {
   clearInterval(timer);
   stopStudentSync();
   const sync = studentSync = {channel: nameChannel(S.code, S.id), revision: 0};
-  if (sync.channel) sync.channel.onmessage = event => {
-    if (sync !== studentSync || typeof event.data !== 'string') return;
-    sync.revision++;
-    S.name = event.data;
-    save();
-    paint();
-  };
+  sync.receive = event => receiveRename(sync, event);
+  if (sync.channel) sync.channel.onmessage = sync.receive;
   T = build(S.seed);
   S.corrections ??= S.bonus || {};
   delete S.bonus;

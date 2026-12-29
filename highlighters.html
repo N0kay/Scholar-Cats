@@ -129,7 +129,7 @@ function paint(){const live=!!(S||H);
  const left=Math.max(0,Math.round(base-(run?(Date.now()-at)/1000:0)));
  document.getElementById('ct').textContent=phase=='waiting'?'Waiting · '+fmt(left):phase=='running'?'Time left '+fmt(left):phase=='paused'?'Paused · '+fmt(left):'Session ended';
  document.getElementById('tfill').style.width=(left/lim*100)+'%';
- document.getElementById('ci').textContent=H?'Session '+H.code+' · Host':'Session '+S.code+' · '+S.name;
+ document.getElementById('ci').textContent=H?'Session '+H.code+' · Host':'Session '+S.code+' · '+(studentSync?.preview||S.name);
  if(S&&!H){const st=S.st,p=Math.min(1,st/DONE()),c=document.getElementById('wfg');
   c.style.strokeDasharray=213.6;c.style.strokeDashoffset=213.6*(1-p);
   document.getElementById('wnum').textContent=st<FIN()?((st/2|0)+1)+'/'+(FIN()/2):st<DONE()?'Final':'✓';
@@ -148,7 +148,7 @@ function block(t){if(cover&&cover.dataset.t==t)return;unblock();m.inert=true;cov
 function unblock(){clearTimeout(countdownTimer);m.inert=false;if(cover)cover.remove();cover=null}
 
 function leave(){clearInterval(timer);unblock();S=H=T=null;try{sessionStorage.removeItem(KEY)}catch(e){}setClock(2700,'waiting',45);home()}
-function home(){stopStudentSync();clearInterval(timer);unblock();S=H=null;T=null;setClock(2700,'waiting',45);
+function home(){closeHostLinks();stopStudentSync();clearInterval(timer);unblock();S=H=null;T=null;setClock(2700,'waiting',45);
  put([btn('Host session',hostSetup),btn('Join session',joinView)],true)}
 
 function hostSetup(){const p=field('Host passcode');p.type='password';const w=el('p');
@@ -169,8 +169,9 @@ async function pollStudent(sync){const revision=sync.revision,me=S,wasEnded=S.en
  const progress=S.ended?'Time up':done?'Finished':S.st==FIN()?'Final test':'Section '+((S.st/2|0)+1)+(S.st%2?' recall':' study');
  let score,answers,recall,wrong;
  if(send){answers=T.slice(0,QN()).map((q,i)=>[q.q,S.ans[i]||'',q.c,S.ans[i]==q.c?'Yes':'No']);score=answers.filter(a=>a[3]=='Yes').length;const rids=[...Array(QN()).keys()].concat(carryIds());recall=Math.round(100*rids.filter(i=>((S.rec||{})[i]==T[i].c)).length/rids.length);wrong=[];order(FIN()).ids.forEach((id,k)=>{if(S.ans[id]!=T[id].c)wrong.push(k+1)})}
- try{const j=await api({action:'ping',code:me.code,id:me.id,progress,score,answers,recall,wrong:wrong&&wrong.join(',')});
+ try{const j=await api({action:'ping',code:me.code,id:me.id,nameOffer:sync.link?.offer,progress,score,answers,recall,wrong:wrong&&wrong.join(',')});
   if(S!==me||sync!==studentSync)return;
+  if(j.liveNames && j.status!=='stopped')studentLink(sync,j.nameAnswer);
   if(revision===sync.revision&&typeof j.name==='string')S.name=j.name;
   S.status=j.status;S.minutes=j.minutes;setClock(j.remaining,j.status,j.minutes);
   if(j.saved&&send)S.sent=true;
@@ -247,7 +248,7 @@ function reviewEl(){const N=QN(),d=el('div');d.append(el('h2','Result & Review')
 // Host screen
 const ICON_COPY='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
 function copyText(txt){return navigator.clipboard.writeText(txt).catch(()=>{const a=el('textarea');a.value=txt;document.body.append(a);a.select();document.execCommand('copy');a.remove()})}
-function hostView(){clearInterval(timer);let data=null,busy=false,settingsSet=false;
+function hostView(){closeHostLinks();clearInterval(timer);let data=null,busy=false,settingsSet=false;
  const w=el('p'),state=el('h2','Waiting to start'),list=el('div');
  const words={waiting:'Waiting to start',running:'Running',paused:'Paused',stopped:'Ended'};
  const minutes=el('input');minutes.type='number';minutes.min=1;minutes.max=240;minutes.value=45;minutes.title='Minutes';
@@ -268,7 +269,10 @@ function hostView(){clearInterval(timer);let data=null,busy=false,settingsSet=fa
    const td=el('td');td.append(btnSmall('Rename',()=>renamePerson(p)),btnSmall('Remove',()=>removePerson(p)));tr.append(td);x.append(tr)});
   list.replaceChildren(el('p',data.people.length+' joined'),x)};
  const call=async(action,status)=>{if(action=='watch'&&busy)return;busy=true;const me=H;
-  try{const j=await api({action,status,code:me.code,key:me.key});if(H!==me)return;data=j;setClock(j.remaining,j.status,j.minutes);draw();w.textContent='Updated '+new Date().toLocaleTimeString()}
+  try{const j=await api({action,status,code:me.code,key:me.key,nameAnswers:action==='watch'?hostAnswers():undefined});
+  if(H!==me)return;
+  if(action==='watch')connectRoster(j,()=>{if(H===me)call('watch')});
+  data=j;setClock(j.remaining,j.status,j.minutes);draw();w.textContent='Updated '+new Date().toLocaleTimeString()}
   catch(e){w.textContent=e.message}busy=false};
  const saveSettings=async()=>{try{const j=await api({action:'settings',code:H.code,key:H.key,minutes:Number(minutes.value),questions:Number(qsel.value)});data=Object.assign(data||{},j,{people:(data||{}).people||[]});setClock(j.remaining,j.status,j.minutes);draw();w.textContent='Settings saved'}catch(e){w.textContent=e.message}};
  const pull=async()=>{await call('watch');if(!data)return;
@@ -286,7 +290,8 @@ function hostView(){clearInterval(timer);let data=null,busy=false,settingsSet=fa
 function btnSmall(t,f){const b=el('button',t,'small');b.onclick=f;return b}
 
 </script>
-<script src='session.js?v=2'></script>
+<script src='live-names.js?v=1'></script>
+<script src='session.js?v=3'></script>
 <script>
 // Start: restore a session from this browser, if there is one
 try{const x=JSON.parse(sessionStorage.getItem(KEY));if(x&&x.host)H=x;else if(x&&x.id)S=x}catch(e){}
