@@ -1,0 +1,16 @@
+main.activity{max-width:1000px}
+.schedule{color:var(--muted);margin:18px 0 24px}
+.activity h2{font:30px var(--display);text-transform:uppercase;margin:24px 0 12px}
+.activity p{margin:12px 0}
+.activity input:not([type=radio]){font:inherit;background:var(--input);border:1px solid var(--line);padding:12px;border-radius:4px;width:min(100%,420px);cursor:text}
+.activity button{padding:12px 20px;margin:8px 8px 8px 0;background:var(--action);color:var(--accent-ink);border-radius:4px}
+.activity button:disabled{opacity:.5}
+.activity label{display:flex;gap:12px;border:1px solid var(--line);border-radius:4px;margin:9px 0;padding:13px;cursor:pointer}
+.activity label:has(:checked){background:var(--accent-soft);border-color:var(--red)}
+.activity input[type=radio]{accent-color:var(--red)}
+.activity .question{padding:18px 0;border-bottom:1px solid var(--line)}
+.activity .correct{background:var(--accent-soft);border-left:3px solid var(--red);padding:12px}
+.completed{border-top:2px solid var(--rule);margin-top:30px}
+#people{display:flex;flex-wrap:wrap;gap:10px}
+#people span{border:1px solid var(--line);border-radius:4px;padding:8px 12px}
+.activity .error{color:var(--bad)}

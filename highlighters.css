@@ -21,3 +21,5 @@ body.home #m p { margin:0 }
 }
 .unit-credit { display:none }
 body.home .unit-credit { display:block; width:min(92%,1280px);padding:10px 0 18px;margin:auto; color:var(--muted);font:13px var(--label) }
+
+body.testing.home header::after{content:"Test"}

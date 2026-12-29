@@ -95,7 +95,8 @@ function render() {
 function route() {
   if (dialog.open) dialog.close();
   const page = location.hash.slice(1).split('/')[0];
-  const empty = page === 'test' || page === 'quick-hits';
+  if(page==='test'||page==='quick-hits'){location.replace(page==='test'?'test.html':'quick-hits.html');return}
+  const empty = false;
   const home = !empty && page !== 'library';
   $('footer').hidden = empty;
   $('#home').hidden = !home;

@@ -1,5 +1,7 @@
 (() => {
   const highlighters = document.body.classList.contains('highlighters');
+  const testing = document.body.classList.contains('testing');
+  const quick = document.body.classList.contains('quick');
   const links = [
     ['home', 'Home', '<path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/>'],
     ['library', 'Library', '<path d="M4 4v16M9 4v16m5-15 5 15M14 4l5 16"/>'],
@@ -11,16 +13,16 @@
   nav.className = 'mast';
   nav.setAttribute('aria-label', 'Scholar Cats');
   const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
-  const library = highlighters ? 'index.html' : '';
+  const library = highlighters || quick ? 'index.html' : '';
   const logo = '<a class="wordmark" href="' + library + '#home"><img src="assets/cat.png" alt="">Scholar <span>Cats</span></a>';
   const tabs = links.map(([id,title,shape]) => {
-    const target = id === 'highlighters' ? 'highlighters.html' : library + '#' + id;
+    const target = id === 'highlighters' ? 'highlighters.html' : id === 'test' ? 'test.html' : id === 'quick-hits' ? 'quick-hits.html' : library + '#' + id;
     return '<a href="' + target + '" data-page="' + id + '">' + icon(shape) + title + '</a>';
   }).join('');
   nav.innerHTML = '<div class="wrap">' + logo + '<div class="tabs-site">' + tabs + '</div><button type="button" aria-label="Switch to light theme"></button></div>';
   document.body.prepend(nav);
   function active() {
-    const id = highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
+    const id = testing ? 'test' : quick ? 'quick-hits' : highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
     const page = links.some(link => link[0] === id) ? id : 'home';
     for (const a of nav.querySelectorAll('[data-page]')) {
       if (a.dataset.page === page) a.setAttribute('aria-current','page');
