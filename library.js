@@ -2,6 +2,7 @@ const $ = selector => document.querySelector(selector);
 const grid = $('#items');
 const heading = $('#heading');
 const book = $('#book');
+const unit = $('#unit');
 const search = $('#search');
 const dialog = $('dialog');
 const video = $('video');
@@ -16,6 +17,16 @@ const base = reel => 'library/' + reel.chapter.folder + '/' + pad(reel.number);
 const all = chapters.flatMap(chapter => chapter.reels.map((r,i) => ({...r,chapter,number:i+1})));
 let queue = [], current = 0;
 let chapter;
+
+function bookChapters() {
+  return chapters.filter(c => (c.book || 'NS1') === book.value);
+}
+
+function updateUnits(selected = 'all') {
+  const units = [...new Set(bookChapters().map(c => c.unit))].sort((a,b) => a-b);
+  unit.replaceChildren(new Option('All units','all'), ...units.map(n => new Option('Unit ' + n,String(n))));
+  unit.value = units.some(n => String(n) === String(selected)) ? String(selected) : 'all';
+}
 
 function card(c) {
   const link = document.createElement('a');
@@ -51,7 +62,7 @@ function reelCard(reel,index) {
 
 function render() {
   const q = search.value.trim().toLowerCase();
-  const collection = book.value === 'NS1' ? chapters : [];
+  const collection = bookChapters().filter(c => unit.value === 'all' || String(c.unit) === unit.value);
   grid.replaceChildren();
   heading.replaceChildren();
   const title = document.createElement('div');
@@ -67,6 +78,7 @@ function render() {
     if (chapter) crumb.append(' / ' + locationText(chapter));
     crumb.querySelector('a').onclick = () => {
       search.value = '';
+      unit.value = 'all';
       if (!chapter) render();
     };
     heading.append(crumb);
@@ -110,7 +122,12 @@ function route() {
     return;
   }
   chapter = chapters.find(c => chapterUrl(c) === location.hash);
-  book.value = 'NS1';
+  if (chapter) {
+    book.value = chapter.book || 'NS1';
+    updateUnits(chapter.unit);
+  } else {
+    updateUnits(unit.value || 'all');
+  }
   search.value = '';
   search.placeholder = chapter ? 'Search this chapter' : 'Search videos';
   render();
@@ -121,6 +138,8 @@ function play(index) {
   current = index;
   const item = queue[index];
   $('#title').textContent = item.title;
+  $('#description').textContent = item.description || '';
+  $('#description').hidden = !item.description;
   $('#position').textContent = (index + 1) + ' / ' + queue.length;
   $('#prev').disabled = index === 0;
   $('#next').disabled = index === queue.length - 1;
@@ -160,8 +179,16 @@ dialog.onclose = () => {
 search.oninput = render;
 book.onchange = () => {
   search.value = '';
-  if (chapter) location.hash = 'library';
-  else render();
+  if (chapter) history.replaceState(null,'','#library');
+  chapter = undefined;
+  updateUnits();
+  render();
+};
+unit.onchange = () => {
+  search.value = '';
+  if (chapter) history.replaceState(null,'','#library');
+  chapter = undefined;
+  render();
 };
 window.addEventListener('hashchange',route);
 route();

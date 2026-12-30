@@ -538,68 +538,84 @@ const chapters = [
     "folder": "TEXTBOOKS/NS1/Unit 3/Chapter 2",
     "reels": [
       {
-        "title": "Why July fourth?",
-        "duration": 26.42
+        "title": "The missing part",
+        "duration": 22.5,
+        "description": "Your team named four parts of the Declaration. They skipped the part where the colonies tried to work things out. What goes between complaints and independence? Attempts at resolution. Jefferson's draft opens with a preamble, then principles and grievances. After those failed appeals comes the formal declaration of independence. Can you name all five in order?"
       },
       {
-        "title": "Rights and consent",
-        "duration": 25.54
+        "title": "Who gave you power?",
+        "duration": 21.63,
+        "description": "Your captain says his kid gets command next year. His reason? It runs in the family. Divine right once justified royal power as coming from God. The Declaration grounds just power in the consent of the governed. It calls rights like life and liberty unalienable. That means nobody can rightfully take them away. Whose consent matters? The people's."
       },
       {
-        "title": "A weak union",
-        "duration": 26.76
+        "title": "Nobody paid up",
+        "duration": 21.93,
+        "description": "Your team needs a bus and nobody paid dues. You can ask for money, but you can't require payment. Sound familiar? Under the Articles of Confederation, Congress couldn't levy taxes directly. Levy means impose. Shays' Rebellion exposed how weak the national government was. Which uprising helped push leaders toward reform?"
       },
       {
-        "title": "A convention",
-        "duration": 26.5
+        "title": "One state, one vote?",
+        "duration": 25.4,
+        "description": "Your team has forty cadets and theirs has four. Should both teams get one vote? Large states wanted population to count, while small states wanted equal votes. The Constitutional Convention met in Philadelphia in seventeen eighty-seven. The Great Compromise gave the House representation based on population. In the Senate, every state gets two seats. Where does the smaller team get equal weight?"
       },
       {
-        "title": "A new framework",
-        "duration": 26.21
+        "title": "Dear future you",
+        "duration": 21.23,
+        "description": "You're writing a rulebook for cadets who haven't even been born. Who are you writing for? Posterity means future generations. The preamble introduces the Constitution's goals. Seven articles follow, starting with Congress, the president and the courts. States keep some autonomy, meaning power to govern themselves. What word means future generations?"
       },
       {
-        "title": "Who can change it?",
-        "duration": 23.67
+        "title": "One vote short?",
+        "duration": 24.07,
+        "description": "Your club changed its rules by a simple majority. Could that change the Constitution? Even thirty seven states would fall short today. An amendment is a formal change. Congress can propose one with two thirds of both houses. Three fourths of the states must ratify, meaning formally approve. How many today? Thirty eight."
       },
       {
-        "title": "A veto check",
-        "duration": 19.13
+        "title": "Send it back",
+        "duration": 17.4,
+        "description": "Your motion passes and the president sends it back. Is the vote over? Congress has another move. A veto rejects a bill. Two thirds of each chamber can override a presidential veto. That's checks and balances at work. Which chambers? Both the House and Senate."
       },
       {
-        "title": "Five freedoms",
-        "duration": 21.29
+        "title": "Meet me at city hall",
+        "duration": 19.17,
+        "description": "Your practice field is about to close. You gather peacefully outside city hall and deliver a signed request. Which two freedoms did you just use? Assembly and petition. The First Amendment also protects speech, press and religion. The Bill of Rights begins with those five freedoms. Which one lets you ask officials to act?"
       },
       {
-        "title": "A fair process",
-        "duration": 28.96
+        "title": "Search or trial?",
+        "duration": 31.2,
+        "description": "A detective searches a house, then a defendant asks for a lawyer. Your teammate buzzes in with just one amendment. Which two do you need? The Fourth guards against unreasonable searches and seizures. The Sixth protects the right to counsel in criminal prosecutions. The Fifth includes due process and protection against forced self incrimination. Search, then counsel. Four and six."
       },
       {
-        "title": "Limits and powers",
-        "duration": 22.97
+        "title": "Spare bedroom?",
+        "duration": 20.53,
+        "description": "A soldier wants to move into your spare room during peacetime. You say no. Which amendment backs you up? The Third limits quartering, meaning housing troops. The Second protects keeping and bearing arms. The Ninth recognizes other rights, and the Tenth reserves powers to states or people. Quartering troops? Number three."
       },
       {
-        "title": "Citizenship amendments",
-        "duration": 30.62
+        "title": "Three in a row",
+        "duration": 22.1,
+        "description": "Your teammate calls out thirteen, fourteen, fifteen. You have to name what each changed. Start with the end of slavery. The Thirteenth abolished slavery, with an exception for criminal punishment after conviction. The Fourteenth addresses citizenship and equal protection. The Fifteenth protects voting against racial discrimination. Equal protection? Fourteen."
       },
       {
-        "title": "Amendment brawl",
-        "duration": 22.0
+        "title": "One more buzzer",
+        "duration": 29.33,
+        "description": "One point per answer. Ready? What did the Declaration announce? Independence from Britain. What did Shays' Rebellion expose? A weak national government under the Articles. Why does the Bill of Rights matter to individuals? It protects personal freedoms and limits government power."
       },
       {
-        "title": "Civil or criminal?",
-        "duration": 24.05
+        "title": "The broken fence",
+        "duration": 24.4,
+        "description": "A neighbor wants you to pay for a broken fence. Are you facing criminal charges just because somebody sued? A claim for damages can be civil. The Seventh preserves jury trials in certain federal civil cases. The Eighth bars excessive bail, excessive fines and cruel and unusual punishment. A grand jury's formal accusation is an indictment. Civil jury? Number seven."
       },
       {
-        "title": "Voting changes",
-        "duration": 20.77
+        "title": "Old enough to vote?",
+        "duration": 21.97,
+        "description": "You turn eighteen the day before an election. Which amendment should your team buzz in with? Think beyond the amendment that banned poll taxes in federal elections. That's the Twenty Fourth. The Nineteenth protects voting regardless of sex. The Twenty Sixth protects citizens eighteen and older against age based voting restrictions. Eighteen? Twenty Six."
       },
       {
-        "title": "More amendments",
-        "duration": 25.67
+        "title": "A president steps aside",
+        "duration": 24.27,
+        "description": "The president needs surgery and temporarily hands over power. Which amendment covers that? Think succession, not term limits. The Twenty Fifth addresses presidential inability and vacancies. The Twenty Second generally limits election to the presidency to twice. The Twentieth starts presidential terms on January twentieth. Which one covers temporary transfer?"
       },
       {
-        "title": "Three branches",
-        "duration": 23.64
+        "title": "One person, three jobs?",
+        "duration": 21.7,
+        "description": "One referee writes the rules, calls the foul and decides your appeal. What job would you take away first? The Constitution splits those jobs. Article One gives legislative power to Congress. Article Two gives executive power to the president. Article Three gives judicial power to federal courts. Who interprets the law in a case?"
       }
     ]
   },
@@ -610,56 +626,69 @@ const chapters = [
     "folder": "TEXTBOOKS/NS1/Unit 3/Chapter 3",
     "reels": [
       {
-        "title": "Who is in charge?",
-        "duration": 22.42
+        "title": "Who pays for defense?",
+        "duration": 21.33,
+        "description": "Your team captain can call practice, but can she spend school money? Command and funding are different powers. Who holds each in national defense? The president is commander in chief under Article Two. Under Article One, Congress declares war and appropriates funds. To appropriate means to set money aside for a purpose. Who controls the funding?"
       },
       {
-        "title": "Advice and authority",
-        "duration": 27.41
+        "title": "Advice or orders?",
+        "duration": 24.4,
+        "description": "Your instructor asks the team captain for advice. Does that put the captain in charge of everyone? Advising and commanding are different jobs. The National Security Council advises the president on security policy. The Joint Chiefs of Staff provide military advice. The chain of command establishes who has authority over whom. Which group gives professional military advice?"
       },
       {
-        "title": "Two kinds of organization",
-        "duration": 26.28
+        "title": "Same pier, same team?",
+        "duration": 19.77,
+        "description": "Two submarines sit oceans apart. A destroyer ties up beside one of them. Which pair belongs together by type? The submarines. Type commands group similar forces and support readiness. For a mission, a ship can come under a fleet commander's operational control. What matters for a type command? The kind of ship."
       },
       {
-        "title": "Support at sea",
-        "duration": 26.48
+        "title": "Running on empty",
+        "duration": 19.13,
+        "description": "A ship far from home needs fuel and food. Who's bringing the delivery? Your clue is a word for transport by sea. Military Sealift Command provides logistics and transport. Its ships deliver equipment, supplies and fuel. The Navy Reserve adds trained personnel when needed. Which command handles the delivery?"
       },
       {
-        "title": "Army roles",
-        "duration": 24.14
+        "title": "Which service?",
+        "duration": 21.97,
+        "description": "The clue is sustained operations on land. Your teammate says Marines because they fight on land too. Which answer best fits that phrase? The Army. Its primary role includes sustained land operations. The Marine Corps provides expeditionary forces and works closely with the Navy. Which service belongs in the Department of the Navy?"
       },
       {
-        "title": "Air and space",
-        "duration": 25.33
+        "title": "Two missions, one department",
+        "duration": 20.3,
+        "description": "Your team gets two clues, aircraft and satellites. Can you match the services? Think about where each mission takes place. The Air Force prepares forces for air operations. The Space Force organizes forces for space operations. Both services belong to the Department of the Air Force. Which service focuses on satellites?"
       },
       {
-        "title": "A safer port",
-        "duration": 23.53
+        "title": "The harbor goes dark",
+        "duration": 20.57,
+        "description": "A storm knocks out a channel light. A boat calls for help at the same time. Name two Coast Guard jobs in that story. Maintaining navigational aids and search and rescue. Port security protects harbor activity. Interdiction means stopping prohibited activity, like illegal trafficking. What helps guide a mariner? A navigational aid."
       },
       {
-        "title": "Joint service review",
-        "duration": 23.83
+        "title": "Pass the question",
+        "duration": 19.03,
+        "description": "You know the answer, but can your partner explain it? Ask who funds defense. Congress appropriates funds. Now ask who commands the armed forces. The president serves as commander in chief. The secretary of defense leads the department under the president. Who gives senior military advice?"
       },
       {
-        "title": "National defense brawl",
-        "duration": 18.8
+        "title": "Three before the bell",
+        "duration": 25.17,
+        "description": "Three clues. Your partner keeps score. Who declares war under Article One? Congress. Which command transports supplies by sea? Military Sealift Command. Who maintains navigational aids in American waters? The Coast Guard."
       },
       {
-        "title": "Who answers to whom?",
-        "duration": 21.27
+        "title": "Who gets the last word?",
+        "duration": 19.37,
+        "description": "A general recommends a plan and a civilian leader disagrees. Who has the final authority over the armed forces? Start with the voters. The military answers to the people through civilian leadership. Congress funds defense and makes rules. The president is commander in chief. What principle puts civilians in charge?"
       },
       {
-        "title": "Operating or shore?",
-        "duration": 22.21
+        "title": "Behind the mission",
+        "duration": 19.87,
+        "description": "A sailor learns a job at a school ashore. Later she joins a ship carrying out its mission. Which part prepared her and which part put that training to use? The shore establishment supports and trains the force. Operating forces perform assigned missions. Both depend on each other. Which one runs the school in this example?"
       },
       {
-        "title": "Navy mission",
-        "duration": 21.78
+        "title": "Two uniforms, one department",
+        "duration": 19.67,
+        "description": "A sailor and a Marine wear different uniforms. Do their services share a department? Yes, and you need both leaders for the point. The Chief of Naval Operations leads the Navy in uniform. The Commandant leads the Marine Corps. Both serve under the Secretary of the Navy. Which two titles complete the pair?"
       },
       {
-        "title": "Five question review",
-        "duration": 22.2
+        "title": "Five point finale",
+        "duration": 46.93,
+        "description": "Five questions. Count your points. Who ultimately controls the armed forces? The people through civilian leaders. Who advises on military matters? The Joint Chiefs. What does the Navy defend? National interests at sea. Which forces carry out missions? Operating forces. Who supports them ashore? The shore establishment. Name both service chiefs under the Navy secretary for a bonus. The Chief of Naval Operations and the Commandant of the Marine Corps."
       }
     ]
   }

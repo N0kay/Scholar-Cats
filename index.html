@@ -64,6 +64,11 @@
             <option value="CDM + CRM + CFM">CDM + CRM + CFM</option>
           </select>
         </label>
+        <label class="book unit-filter">
+          <select id="unit" aria-label="Unit">
+            <option value="all">All units</option>
+          </select>
+        </label>
         <label class="search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
           <input type="search" id="search" placeholder="Search videos" aria-label="Search videos in this textbook">
@@ -81,6 +86,7 @@
       <button id="close" aria-label="Close player">×</button>
     </div>
     <video controls playsinline aria-labelledby="title" preload="none"></video>
+    <p id="description" class="video-description"></p>
     <p id="error" role="alert" hidden>Unable to load this video.</p>
     <div class="rail">
       <button id="prev">← Previous</button>

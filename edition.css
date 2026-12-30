@@ -1,4 +1,14 @@
 /* Lead spread, printed layers back to front. */
+.tools .book,.tools .unit-filter{flex:none}
+.tools .unit-filter select{min-width:112px}
+.tools .search{margin-left:auto}
+.video-description{padding:12px 0;color:var(--muted);max-width:65ch}
+@media(max-width:640px){
+  .tools .book{width:auto;flex:1 1 55%;min-width:0}
+  .tools .unit-filter{flex:0 0 auto}
+  .tools .book select{min-width:0;max-width:100%;width:100%}
+  .tools .unit-filter select{width:auto}
+}
 main.wrap{padding-bottom:24px}
 .cover{
   position:relative;isolation:isolate;overflow:hidden;display:grid;
