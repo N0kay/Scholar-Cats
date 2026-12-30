@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Leaderboard | Scholar Cats</title>
+  <link rel="icon" href="assets/cat.png">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="account.css">
+  <script src="config.js"></script>
+  <script src="account.js"></script>
+</head>
+<body class="leaderboard">
+  <script src="shell.js"></script>
+  <main class="wrap sc-page">
+    <div class="chapter-cover">
+      <div class="kicker">Monthly standings <span>/</span> Resets every month</div>
+      <h1>Leader <em>Board</em></h1>
+    </div>
+
+    <div class="sc-between" style="margin-top:16px">
+      <p class="sc-sub" style="margin:0">Points come from <strong>Highlighters</strong>, <strong>Test</strong>, and <strong>Quick Hits</strong>. Achievements are purely cosmetic display badges.</p>
+      <div style="min-width:200px">
+        <label for="month-sel" class="kicker" style="display:block;margin-bottom:4px">Month</label>
+        <select id="month-sel" class="sc-select"></select>
+      </div>
+    </div>
+
+    <div class="sc-tabs" id="source-tabs" role="tablist">
+      <button type="button" class="sc-btn ghost small active" data-tab="all">Overall</button>
+      <button type="button" class="sc-btn ghost small" data-tab="highlighter">Highlighters</button>
+      <button type="button" class="sc-btn ghost small" data-tab="test">Test</button>
+      <button type="button" class="sc-btn ghost small" data-tab="quickhits">Quick Hits</button>
+      <button type="button" class="sc-btn ghost small" data-tab="rules">Scoring Sheet</button>
+    </div>
+
+    <p id="lb-status" class="sc-msg"></p>
+    <div id="lb-body"></div>
+  </main>
+
+  <script>
+    const monthSel = document.getElementById('month-sel');
+    const lbStatus = document.getElementById('lb-status');
+    const lbBody = document.getElementById('lb-body');
+    const tabsEl = document.getElementById('source-tabs');
+    let currentTab = 'all';
+    let selectedMonth = '';
+
+    function el(tag, txt, cls) {
+      const n = document.createElement(tag);
+      if (txt != null) n.textContent = txt;
+      if (cls) n.className = cls;
+      return n;
+    }
+
+    function renderRules() {
+      const wrap = el('div');
+      const grid = el('div', null, 'sc-grid');
+
+      const hi = el('div', null, 'sc-card');
+      hi.append(el('h3', 'Highlighters'));
+      const ht = el('table', null, 'sc-table');
+      [['Final Test Score', 'Points'], ['100%', '+2 (no stack)'], ['90% – 99%', '+1'], ['80% – 89%', '0'], ['70% – 79%', '-1'], ['Below 70%', '-2 (no stack)'], ['Top 3 in session', '+1 bonus']].forEach((r, i) => {
+        const tr = el('tr'); r.forEach(c => tr.append(el(i ? 'td' : 'th', c))); ht.append(tr);
+      });
+      hi.append(ht);
+
+      const te = el('div', null, 'sc-card');
+      te.append(el('h3', 'Test (out of 50)'));
+      const tt = el('table', null, 'sc-table');
+      [['Score', 'Points'], ['50 / 50', '+3 (no stack)'], ['40 – 49 / 50', '+2 (no stack)'], ['30 – 39 / 50', '+1'], ['29 / 50 or lower', '-1'], ['5 / 50 or lower', 'Joel Torres Award'], ['Top 3 in session', '+1 bonus']].forEach((r, i) => {
+        const tr = el('tr'); r.forEach(c => tr.append(el(i ? 'td' : 'th', c))); tt.append(tr);
+      });
+      te.append(tt);
+
+      const qh = el('div', null, 'sc-card');
+      qh.append(el('h3', 'Quick Hits (5 Qs)'));
+      const qt = el('table', null, 'sc-table');
+      [['Score', 'Points'], ['5 / 5', '+2'], ['3 – 4 / 5', '+1'], ['1 – 2 / 5', '0'], ['0 / 5', '-1'], ['Skip correction', '-1 extra']].forEach((r, i) => {
+        const tr = el('tr'); r.forEach(c => tr.append(el(i ? 'td' : 'th', c))); qt.append(tr);
+      });
+      qh.append(qt);
+
+      grid.append(hi, te, qh);
+      wrap.append(grid);
+
+      const note = el('div', null, 'sc-card subtle');
+      note.append(
+        el('h3', 'Monthly Reset, Streaks & Achievements'),
+        el('p', 'Standings reset at the start of every calendar month (previous months stay available in the Month selector).'),
+        el('p', 'Hold #1 on the weekly leaderboard for consecutive weeks to earn a streak badge (e.g., #1 · 3W). Achievements are purely cosmetic display badges and do not affect points.', 'sc-note')
+      );
+      wrap.append(note);
+      return wrap;
+    }
+
+    function renderBoard(data) {
+      const me = SC.getUser();
+      const wrap = el('div');
+
+      if (!data.rows || !data.rows.length) {
+        const empty = el('div', null, 'sc-card subtle');
+        empty.append(
+          el('h3', 'No scores yet for ' + SC.formatMonthLabel(data.month)),
+          el('p', 'Sign in and complete Quick Hits, Highlighters, or a Test session to appear on the board.', 'sc-note')
+        );
+        const cta = el('a', 'Open Quick Hits', 'sc-btn small');
+        cta.href = 'quick-hits.html';
+        empty.append(cta);
+        wrap.append(empty);
+        return wrap;
+      }
+
+      data.rows.forEach((r, i) => {
+        const row = el('div', null, 'lb-row' + (i < 3 ? ' top' : '') + (me && me.userId === r.userId ? ' me' : ''));
+        row.append(el('div', '#' + (i + 1), 'lb-rank'));
+        row.append(SC.avatarNode(r.avatar));
+
+        const info = el('div', null, 'lb-info');
+        const disp = el('div', null, 'lb-display');
+        disp.append(el('span', r.displayName));
+        if (r.top1Weeks >= 1) {
+          disp.append(el('span', (r.top1Weeks >= 3 ? '👑 ' : '🔥 ') + '#1 · ' + r.top1Weeks + 'W', 'sc-badge streak'));
+        }
+        info.append(disp, el('div', r.fullName, 'lb-full'));
+
+        const meta = el('div', null, 'lb-meta');
+        if (currentTab === 'all') {
+          meta.append(el('span', 'HL ' + r.highlighter + ' · Test ' + r.test + ' · QH ' + r.quickhits, 'sc-note'));
+        }
+        (r.achievements || []).slice(0, 6).forEach(a => {
+          const b = el('span', (a.icon || '🏅') + ' ' + a.name, 'sc-badge ach');
+          b.title = a.description || '';
+          meta.append(b);
+        });
+        if (meta.childNodes.length) info.append(meta);
+
+        const score = el('div', null, 'lb-score');
+        score.append(el('div', (r.score > 0 ? '+' : '') + r.score, 'num'), el('div', 'pts', 'lbl'));
+
+        row.append(info, score);
+        wrap.append(row);
+      });
+      return wrap;
+    }
+
+    async function load() {
+      if (currentTab === 'rules') {
+        lbStatus.textContent = '';
+        lbBody.replaceChildren(renderRules());
+        return;
+      }
+      lbStatus.className = 'sc-msg';
+      lbStatus.textContent = 'Loading standings…';
+      try {
+        const data = await SC.api({ action: 'leaderboard', month: selectedMonth, source: currentTab });
+        selectedMonth = data.month;
+        monthSel.replaceChildren();
+        (data.months || [data.month]).forEach(mk => {
+          const opt = el('option', SC.formatMonthLabel(mk) + (mk === data.currentMonth ? ' (Current)' : ''));
+          opt.value = mk;
+          if (mk === data.month) opt.selected = true;
+          monthSel.append(opt);
+        });
+        lbStatus.textContent = '';
+        lbBody.replaceChildren(renderBoard(data));
+      } catch (e) {
+        lbStatus.textContent = e.message + ' (Deploy the updated backend/Code.gs to enable live standings.)';
+        lbBody.replaceChildren(renderRules());
+      }
+    }
+
+    tabsEl.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-tab]');
+      if (!btn) return;
+      currentTab = btn.dataset.tab;
+      tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      load();
+    });
+    monthSel.addEventListener('change', () => { selectedMonth = monthSel.value; load(); });
+    load();
+  </script>
+</body>
+</html>

@@ -153,16 +153,19 @@ function home(){closeHostLinks();stopStudentSync();clearInterval(timer);unblock(
 
 function hostSetup(){const p=field('Host passcode');p.type='password';const w=el('p');
  const go=btn('Create session',async()=>{go.disabled=true;w.textContent='Creating session…';
-  try{const j=await api({action:'create',passcode:p.value});H={host:true,code:j.code,key:j.key};save();hostView()}catch(e){w.textContent=e.message;go.disabled=false}});
+  try{const j=await api({action:'create',passcode:p.value,mode:'highlighter'});H={host:true,code:j.code,key:j.key,mode:'highlighter'};save();hostView()}catch(e){w.textContent=e.message;go.disabled=false}});
  put([el('h2','Host session'),p,go,btn('Back',home),w],true)}
 
 function joinView(){const c=field('Session number'),n=field('Your name'),w=el('p');
+ const u=window.SC&&SC.getUser();if(u)n.value=u.displayName||u.fullName||'';
+ const hint=el('p',u?'Signed in as '+u.displayName+' — points will link to your account.':'Sign in on the Account page to earn leaderboard points.');
+ hint.style.cssText='font-size:14px;opacity:.8;margin:4px 0 12px';
  const go=btn('Join',async()=>{if(!c.value.trim()||!n.value.trim()){w.textContent='Enter the session number and your name.';return}go.disabled=true;w.textContent='Joining…';
-  try{const code=c.value.trim().toUpperCase(),j=await api({action:'join',code,name:n.value});
+  try{const code=c.value.trim().toUpperCase(),authToken=window.SC?SC.getToken():'',j=await api({action:'join',code,name:n.value,authToken});
    S={seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,corrections:{},rec:{}};
    setClock(j.remaining,j.status,j.minutes);save();enter()}
   catch(e){w.textContent=e.message;go.disabled=false}});
- put([el('h2','Join session'),c,n,go,btn('Back',home),w],true)}
+ put([el('h2','Join session'),c,n,hint,go,btn('Back',home),w],true)}
 
 async function pollStudent(sync){const revision=sync.revision,me=S,wasEnded=S.ended,done=S.st==DONE();
  const send=(done||S.ended)&&!S.sent;
@@ -281,15 +284,22 @@ function hostView(){closeHostLinks();clearInterval(timer);let data=null,busy=fal
   const body=data.people.map(p=>[p.name,p.progress,p.score===''?'':p.score,p.recall===undefined?'':p.recall,p.wrong||'']);
   const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[head,...body].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));
   a.download='session-'+H.code+'-scores.csv';a.click()};
+ const finalize=async()=>{if(awardBtn.textContent=='Finalize & Award Points'){awardBtn.textContent='Tap again to award points';return}
+  awardBtn.disabled=true;w.textContent='Awarding leaderboard points…';
+  try{const j=await api({action:'finalizeSession',code:H.code,key:H.key,mode:'highlighter'});
+   w.textContent='Awarded '+j.awarded.length+' student(s)'+(j.skipped.length?' · Skipped guests: '+j.skipped.join(', '):'');awardBtn.textContent='Points Awarded';await call('watch')}
+  catch(e){w.textContent=e.message;awardBtn.disabled=false;awardBtn.textContent='Finalize & Award Points'}};
+ const awardBtn=btn('Finalize & Award Points',finalize);
  const mainBtn=btn('Start session',()=>{const s=data&&data.status;call('control',s=='running'?'paused':'running')});
  const stop=btn('Stop session',()=>{if(stop.textContent=='Stop session'){stop.textContent='Tap again to end';return}call('control','stopped')});
  const settings=el('div',null,'set');
  settings.append(el('span','Minutes'),minutes,el('span','Questions'),qsel,btn('Save settings',saveSettings));
- put([el('small','Session number'),codeRow,state,settings,mainBtn,stop,btn('Pull scores',pull),btn('Leave host screen',leave),w,list]);
+ put([el('small','Session number'),codeRow,state,settings,mainBtn,stop,awardBtn,btn('Pull scores',pull),btn('Leave host screen',leave),w,list]);
  call('watch');timer=setInterval(()=>call('watch'),5000)}
 function btnSmall(t,f){const b=el('button',t,'small');b.onclick=f;return b}
 
 </script>
+<script src='account.js'></script>
 <script src='live-names.js?v=1'></script>
 <script src='session.js?v=3'></script>
 <script>

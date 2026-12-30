@@ -28,7 +28,11 @@ function remember(id) { try{localStorage.setItem(key,id)}catch{} }
 function stored() { try{return localStorage.getItem(key)}catch{return null} }
 function review() {
   daily.replaceChildren(el('h2','Result & Review'),el('p','Your score: '+current.score+' / 5'));
-  if(current.score<5)daily.append(el('p','Type corrections for practice. Your score stays the same.'));
+  if(current.linked){
+    const pts=current.points!==undefined?current.points:0;
+    daily.append(el('p','Leaderboard points: '+(pts>0?'+':'')+pts+' pt'+(Math.abs(pts)===1?'':'s')));
+  }
+  if(current.score<5)daily.append(el('p',current.linked?'Save corrections for every missed question below to avoid the -1 no-correction penalty.':'Type corrections for practice. Sign in on the Account page to earn leaderboard points.'));
   current.questions.forEach((q,i)=>{
     const card=el('div',undefined,'question');
     card.append(el('strong',(i+1)+'. '+q.q),el('p','Your answer: '+q.answer));
@@ -81,13 +85,15 @@ function entry(status) {
   if(!status.open){daily.append(el('p','Quick Hits opens at 8 AM Pacific. Come back for five new questions.'));return}
   daily.append(el('h2','Ready for today?'));
   const form=el('form'),label=el('label','Your name'),name=el('input');
-  name.required=true;name.maxLength=40;name.autocomplete='name';label.append(name);
+  const u=window.SC&&SC.getUser();
+  name.required=true;name.maxLength=40;name.autocomplete='name';if(u)name.value=u.displayName||u.fullName||'';label.append(name);
   const start=el('button','Start Quick Hits');start.type='submit';
   form.append(label,start);
   form.onsubmit=async event=>{
     event.preventDefault();if(busy)return;busy=true;start.disabled=true;
     try{
-      current=await api({action:'daily.join',name:name.value});
+      const authToken=window.SC?SC.getToken():'';
+      current=await api({action:'daily.join',name:name.value,authToken});
       remember(current.id);answers=[];exercise();people(current.people);
     }catch(e){report(e);start.disabled=false}
     finally{busy=false}

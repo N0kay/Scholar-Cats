@@ -1,0 +1,88 @@
+/* Scholar Cats V6 — Account & Leaderboard styling using shell.css design tokens (dark & light themes). */
+.sc-page{padding:18px 0 88px}
+.sc-sub{color:var(--muted);margin:8px 0 22px;max-width:70ch;font-size:16px;line-height:1.55}
+.sc-note{font-size:14px;color:var(--muted);margin:4px 0}
+.sc-msg{min-height:1.4em;font-size:15px;color:var(--bad);margin:10px 0 0}
+.sc-msg.ok{color:var(--good)}
+
+/* Layout helpers */
+.sc-between{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sc-row-flex{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.sc-grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+
+/* Cards */
+.sc-card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:22px;margin:0 0 18px;box-shadow:var(--shadow)}
+.sc-card.subtle{background:var(--card-2);box-shadow:none}
+.sc-card h2,.sc-card h3{font-family:var(--display);text-transform:uppercase;font-weight:400;margin:0 0 10px;color:var(--text)}
+.sc-card h2{font-size:clamp(26px,4vw,36px);line-height:1.05}
+.sc-card h3{font-size:22px;letter-spacing:.4px}
+
+/* Controls */
+.sc-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.sc-btn{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);padding:11px 20px;font:600 13px/1 var(--label);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer;border-radius:2px;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
+.sc-btn:hover{background:var(--accent-h);border-color:var(--accent-h)}
+.sc-btn:disabled{opacity:.5;cursor:not-allowed}
+.sc-btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}
+.sc-btn.ghost:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
+.sc-btn.small{padding:9px 14px;font-size:12px}
+.sc-btn.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+.sc-field{margin-bottom:14px}
+.sc-field label{display:block;font:600 12px/1.2 var(--label);letter-spacing:1.5px;text-transform:uppercase;color:var(--red);margin-bottom:6px}
+.sc-input,.sc-select{display:block;width:100%;font:inherit;padding:11px 12px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:3px}
+.sc-input:focus,.sc-select:focus{outline:2px solid var(--red);outline-offset:1px}
+
+/* Avatars */
+.sc-avatar{width:46px;height:46px;border-radius:50%;overflow:hidden;border:2px solid var(--line);background:var(--card-2);flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+.sc-avatar img,.sc-avatar svg{width:100%;height:100%;object-fit:cover;display:block}
+.sc-avatar.sm{width:24px;height:24px;border-width:1px}
+.sc-avatar.lg{width:84px;height:84px;border-width:3px;border-color:var(--accent)}
+.sc-avatar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:10px;margin:10px 0}
+.sc-avatar-opt{background:var(--input);border:2px solid var(--line);border-radius:50%;padding:4px;cursor:pointer;width:60px;height:60px;margin:0}
+.sc-avatar-opt:hover{border-color:var(--red)}
+.sc-avatar-opt.selected{border-color:var(--warn);background:var(--accent-soft)}
+
+/* Leaderboard rows */
+.lb-row{display:flex;align-items:center;gap:14px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:14px 16px;margin:10px 0}
+.lb-row.top{border-color:var(--warn);background:var(--card-2)}
+.lb-row.me{box-shadow:0 0 0 2px var(--accent)}
+.lb-rank{font:400 28px/1 var(--display);min-width:44px;text-align:center;color:var(--red)}
+.lb-row.top .lb-rank{color:var(--warn)}
+.lb-info{flex:1 1 auto;min-width:0}
+.lb-display{font-weight:800;font-size:19px;line-height:1.2;color:var(--text);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lb-full{font-size:14px;color:var(--muted);margin-top:2px}
+.lb-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.lb-score{text-align:right;flex:0 0 auto}
+.lb-score .num{font:400 34px/1 var(--display);color:var(--text)}
+.lb-row.top .lb-score .num{color:var(--warn)}
+.lb-score .lbl{font:600 11px/1.2 var(--label);letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+
+/* Badges: streaks & cosmetic achievements */
+.sc-badge{display:inline-flex;align-items:center;gap:4px;font:600 11px/1 var(--label);letter-spacing:1px;text-transform:uppercase;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card-2);color:var(--text)}
+.sc-badge.streak{border-color:var(--warn);color:var(--warn)}
+.sc-badge.ach{border-color:var(--rule);background:var(--accent-soft);color:var(--text)}
+.sc-ach-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--input);border-radius:6px;padding:12px}
+.sc-ach-card.unlocked{border-color:var(--warn);background:var(--card-2)}
+.sc-ach-icon{font-size:28px;line-height:1;width:36px;text-align:center}
+.sc-ach-name{font:600 14px/1.2 var(--label);letter-spacing:1px;text-transform:uppercase;color:var(--text)}
+.sc-ach-desc{font-size:13px;color:var(--muted);margin-top:2px}
+
+/* Stats */
+.sc-stat{background:var(--input);border:1px solid var(--line);border-radius:6px;padding:14px;text-align:center}
+.sc-stat .v{font:400 30px/1 var(--display);color:var(--red)}
+.sc-stat .k{font:600 11px/1.3 var(--label);letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-top:5px}
+
+/* Tables */
+.sc-table{width:100%;border-collapse:collapse;font-size:15px}
+.sc-table th,.sc-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--text)}
+.sc-table th{font:600 12px/1.2 var(--label);letter-spacing:1.4px;text-transform:uppercase;color:var(--red)}
+
+/* Inline nav avatar pill */
+.mast .user-nav-avatar{margin-right:2px}
+
+@media(max-width:600px){
+  .lb-row{padding:12px;gap:10px}
+  .lb-rank{min-width:34px;font-size:22px}
+  .lb-score .num{font-size:28px}
+}

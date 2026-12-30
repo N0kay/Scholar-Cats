@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Account | Scholar Cats</title>
+  <link rel="icon" href="assets/cat.png">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="account.css">
+  <script src="config.js"></script>
+  <script src="account.js"></script>
+</head>
+<body class="account">
+  <script src="shell.js"></script>
+  <main class="wrap sc-page">
+    <div id="root"></div>
+  </main>
+
+  <script>
+    const ALL_ACHIEVEMENTS = [
+      { id: 'joel_torres', name: 'Joel Torres Award', icon: '🏅', description: 'Score 5/50 or lower on a Test.' },
+      { id: 'perfectionist', name: 'Perfectionist', icon: '⭐', description: 'Score 100% on Highlighters or 50/50 on a Test.' },
+      { id: 'quick_draw', name: 'Quick Draw', icon: '⚡', description: 'Score 5/5 on Quick Hits.' },
+      { id: 'hot_streak', name: 'Hot Streak', icon: '👑', description: 'Hold #1 on the weekly leaderboard for 3+ weeks in a row.' },
+      { id: 'first_point', name: 'On the Board', icon: '🐾', description: 'Earn your first positive point on the leaderboard.' },
+    ];
+
+    const root = document.getElementById('root');
+    let authTab = 'login';
+
+    function el(tag, txt, cls) {
+      const n = document.createElement(tag);
+      if (txt != null) n.textContent = txt;
+      if (cls) n.className = cls;
+      return n;
+    }
+
+    function field(labelTxt, type, placeholder, value) {
+      const wrap = el('div', null, 'sc-field');
+      const lbl = el('label', labelTxt);
+      const inp = el('input', null, 'sc-input');
+      inp.type = type || 'text';
+      if (placeholder) inp.placeholder = placeholder;
+      if (value != null) inp.value = value;
+      wrap.append(lbl, inp);
+      return { wrap, inp };
+    }
+
+    function avatarPicker(initialValue) {
+      let current = initialValue || 'preset:cat-crimson';
+      const wrap = el('div', null, 'sc-field');
+      wrap.append(el('label', 'Profile Picture'));
+
+      const previewRow = el('div', null, 'sc-row-flex');
+      let preview = SC.avatarNode(current, 'lg');
+      const fileInp = el('input');
+      fileInp.type = 'file';
+      fileInp.accept = 'image/*';
+      fileInp.style.display = 'none';
+      const uploadBtn = el('button', 'Upload Photo', 'sc-btn ghost small');
+      uploadBtn.type = 'button';
+      uploadBtn.onclick = () => fileInp.click();
+      previewRow.append(preview, uploadBtn, fileInp, el('span', 'Or pick a preset below. Uploaded photos are resized to a square.', 'sc-note'));
+
+      const grid = el('div', null, 'sc-avatar-grid');
+      const refreshGrid = () => {
+        grid.querySelectorAll('.sc-avatar-opt').forEach(b => b.classList.toggle('selected', b.dataset.id === current));
+        const nextPreview = SC.avatarNode(current, 'lg');
+        preview.replaceWith(nextPreview);
+        preview = nextPreview;
+      };
+
+      SC.PRESET_AVATARS.forEach(p => {
+        const b = el('button', null, 'sc-avatar-opt' + (current === p.id ? ' selected' : ''));
+        b.type = 'button';
+        b.dataset.id = p.id;
+        b.title = p.label;
+        b.innerHTML = p.svg;
+        b.onclick = () => { current = p.id; refreshGrid(); };
+        grid.append(b);
+      });
+
+      const err = el('p', '', 'sc-msg');
+      fileInp.onchange = async () => {
+        const file = fileInp.files && fileInp.files[0];
+        if (!file) return;
+        err.textContent = 'Resizing photo…';
+        try {
+          current = await SC.resizeAvatarFile(file, 128);
+          err.textContent = '';
+          refreshGrid();
+        } catch (e) { err.textContent = e.message; }
+      };
+
+      wrap.append(previewRow, grid, err);
+      return { wrap, getValue: () => current };
+    }
+
+    function updateNavAccountLabel() {
+      const link = document.querySelector('.mast [data-page="account"]');
+      if (!link) return;
+      const u = SC.getUser();
+      link.replaceChildren();
+      if (u) {
+        link.appendChild(SC.avatarNode(u.avatar, 'sm user-nav-avatar'));
+        link.appendChild(document.createTextNode(u.displayName || u.firstName || 'Account'));
+      } else {
+        link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-4 14.2-4 16 0"/></svg>Account';
+      }
+    }
+
+    function renderAuthScreen() {
+      const cover = el('div', null, 'chapter-cover');
+      const kicker = el('div', null, 'kicker');
+      kicker.innerHTML = 'Scholar Cats <span>/</span> Account';
+      const h1 = el('h1');
+      h1.innerHTML = authTab === 'login' ? 'Sign <em>In</em>' : 'Create <em>Account</em>';
+      cover.append(kicker, h1);
+
+      const sub = el('p', 'Save your Display Name, profile picture, monthly leaderboard points, streaks, and cosmetic achievements.', 'sc-sub');
+
+      const tabs = el('div', null, 'sc-tabs');
+      const loginTab = el('button', 'Sign In', 'sc-btn ghost small' + (authTab === 'login' ? ' active' : ''));
+      const regTab = el('button', 'Create Account', 'sc-btn ghost small' + (authTab === 'register' ? ' active' : ''));
+      loginTab.type = regTab.type = 'button';
+      loginTab.onclick = () => { authTab = 'login'; renderAuthScreen(); };
+      regTab.onclick = () => { authTab = 'register'; renderAuthScreen(); };
+      tabs.append(loginTab, regTab);
+
+      const card = el('div', null, 'sc-card');
+      const msg = el('p', '', 'sc-msg');
+
+      if (authTab === 'login') {
+        const email = field('Email', 'email', 'you@example.com');
+        const pass = field('Password', 'password', 'Your password');
+        const submit = el('button', 'Sign In', 'sc-btn');
+        submit.type = 'button';
+        submit.onclick = async () => {
+          msg.textContent = 'Signing in…';
+          submit.disabled = true;
+          try {
+            const j = await SC.api({ action: 'login', email: email.inp.value, password: pass.inp.value });
+            SC.setAuth({ token: j.token, user: j.user });
+            updateNavAccountLabel();
+            renderProfile(j.user, j.achievements || [], j.summary);
+          } catch (e) { msg.textContent = e.message; submit.disabled = false; }
+        };
+        card.append(email.wrap, pass.wrap, submit, msg);
+      } else {
+        const rowNames = el('div', null, 'sc-grid-2');
+        const fn = field('First Name', 'text', 'Jane');
+        const ln = field('Last Name', 'text', 'Doe');
+        rowNames.append(fn.wrap, ln.wrap);
+        const dn = field('Display Name (shown on leaderboard)', 'text', 'Optional — defaults to First L.');
+        dn.inp.maxLength = 32;
+        const email = field('Email', 'email', 'you@example.com');
+        const pass = field('Password', 'password', 'At least 6 characters');
+        const pfp = avatarPicker('preset:cat-crimson');
+        const submit = el('button', 'Create Account', 'sc-btn');
+        submit.type = 'button';
+        submit.onclick = async () => {
+          msg.textContent = 'Creating account…';
+          submit.disabled = true;
+          try {
+            const j = await SC.api({
+              action: 'register',
+              email: email.inp.value,
+              password: pass.inp.value,
+              firstName: fn.inp.value,
+              lastName: ln.inp.value,
+              displayName: dn.inp.value,
+              avatar: pfp.getValue(),
+            });
+            SC.setAuth({ token: j.token, user: j.user });
+            updateNavAccountLabel();
+            renderProfile(j.user, j.achievements || [], null);
+          } catch (e) { msg.textContent = e.message; submit.disabled = false; }
+        };
+        card.append(rowNames, dn.wrap, email.wrap, pass.wrap, pfp.wrap, submit, msg);
+      }
+
+      root.replaceChildren(cover, sub, tabs, card);
+    }
+
+    function renderProfile(user, achievements, summary) {
+      const headerCard = el('div', null, 'sc-card');
+      const top = el('div', null, 'sc-between');
+      const left = el('div', null, 'sc-row-flex');
+      left.append(SC.avatarNode(user.avatar, 'lg'));
+      const text = el('div');
+      text.append(el('div', 'Signed in', 'kicker'), el('h2', user.displayName));
+      text.append(el('div', user.fullName + (user.email ? ' · ' + user.email : ''), 'sc-note'));
+      left.append(text);
+
+      const outBtn = el('button', 'Sign Out', 'sc-btn ghost small');
+      outBtn.type = 'button';
+      outBtn.onclick = async () => {
+        try { await SC.api({ action: 'logout', token: SC.getToken() }); } catch (_) {}
+        SC.clearAuth();
+        updateNavAccountLabel();
+        renderAuthScreen();
+      };
+      top.append(left, outBtn);
+      headerCard.append(top);
+
+      const b = (summary && summary.breakdown) || { highlighter: 0, test: 0, quickhits: 0, total: 0 };
+      const statsCard = el('div', null, 'sc-card subtle');
+      statsCard.append(el('h3', 'This Month (' + SC.formatMonthLabel((summary && summary.month) || new Date().toISOString().slice(0, 7)) + ')'));
+      const stats = el('div', null, 'sc-grid-2');
+      [
+        [(b.total > 0 ? '+' : '') + b.total, 'Total Points'],
+        [(b.highlighter > 0 ? '+' : '') + b.highlighter, 'Highlighters'],
+        [(b.test > 0 ? '+' : '') + b.test, 'Test'],
+        [(b.quickhits > 0 ? '+' : '') + b.quickhits, 'Quick Hits'],
+        [summary && summary.top1Weeks ? ('#1 · ' + summary.top1Weeks + 'W') : '0W', 'Weekly #1 Streak'],
+      ].forEach(([v, k]) => {
+        const s = el('div', null, 'sc-stat');
+        s.append(el('div', String(v), 'v'), el('div', k, 'k'));
+        stats.append(s);
+      });
+      statsCard.append(stats);
+
+      const achCard = el('div', null, 'sc-card');
+      achCard.append(
+        el('h3', 'Achievements (Cosmetic Only)'),
+        el('p', 'Badges are purely for display on your profile and the leaderboard.', 'sc-note')
+      );
+      const unlockedIds = new Set((achievements || []).map(a => a.id));
+      const achGrid = el('div', null, 'sc-grid');
+      ALL_ACHIEVEMENTS.forEach(a => {
+        const has = unlockedIds.has(a.id);
+        const item = el('div', null, 'sc-ach-card' + (has ? ' unlocked' : ''));
+        item.append(el('div', has ? a.icon : '🔒', 'sc-ach-icon'));
+        const info = el('div');
+        info.append(el('div', a.name + (has ? ' ✓' : ''), 'sc-ach-name'), el('div', a.description, 'sc-ach-desc'));
+        item.append(info);
+        achGrid.append(item);
+      });
+      achCard.append(achGrid);
+
+      const editCard = el('div', null, 'sc-card subtle');
+      editCard.append(el('h3', 'Edit Profile'));
+      const dn = field('Display Name', 'text', 'Shown on top of the leaderboard', user.displayName);
+      dn.inp.maxLength = 32;
+      const names = el('div', null, 'sc-grid-2');
+      const fn = field('First Name', 'text', '', user.firstName);
+      const ln = field('Last Name', 'text', '', user.lastName);
+      names.append(fn.wrap, ln.wrap);
+      const pfp = avatarPicker(user.avatar);
+      const msg = el('p', '', 'sc-msg');
+      const saveBtn = el('button', 'Save Changes', 'sc-btn');
+      saveBtn.type = 'button';
+      saveBtn.onclick = async () => {
+        msg.textContent = 'Saving…';
+        saveBtn.disabled = true;
+        try {
+          const j = await SC.api({
+            action: 'updateProfile',
+            token: SC.getToken(),
+            displayName: dn.inp.value,
+            firstName: fn.inp.value,
+            lastName: ln.inp.value,
+            avatar: pfp.getValue(),
+          });
+          SC.setAuth({ token: SC.getToken(), user: j.user });
+          updateNavAccountLabel();
+          renderProfile(j.user, j.achievements || [], j.summary);
+        } catch (e) { msg.textContent = e.message; saveBtn.disabled = false; }
+      };
+      editCard.append(dn.wrap, names, pfp.wrap, saveBtn, msg);
+
+      const recentCard = el('div', null, 'sc-card subtle');
+      recentCard.append(el('h3', 'Recent Points History'));
+      const recent = (summary && summary.recent) || [];
+      if (!recent.length) {
+        recentCard.append(el('p', 'No score events yet. Play Quick Hits or join Highlighters / Test to start earning points.', 'sc-note'));
+      } else {
+        const tbl = el('table', null, 'sc-table');
+        const head = el('tr');
+        ['Source', 'Result', 'Points', 'Date'].forEach(h => head.append(el('th', h)));
+        tbl.append(head);
+        recent.forEach(r => {
+          const tr = el('tr');
+          tr.append(
+            el('td', r.source),
+            el('td', r.note || (r.correct + '/' + r.total)),
+            el('td', (r.points > 0 ? '+' : '') + r.points),
+            el('td', r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '')
+          );
+          tbl.append(tr);
+        });
+        recentCard.append(tbl);
+      }
+
+      root.replaceChildren(headerCard, statsCard, achCard, editCard, recentCard);
+    }
+
+    async function boot() {
+      const token = SC.getToken();
+      if (!token) { renderAuthScreen(); return; }
+      root.replaceChildren(el('p', 'Loading account…', 'sc-sub'));
+      try {
+        const j = await SC.api({ action: 'me', token });
+        SC.setAuth({ token, user: j.user });
+        updateNavAccountLabel();
+        renderProfile(j.user, j.achievements || [], j.summary);
+      } catch (e) {
+        if (/sign in/i.test(e.message)) { SC.clearAuth(); updateNavAccountLabel(); }
+        renderAuthScreen();
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>
