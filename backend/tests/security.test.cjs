@@ -47,16 +47,6 @@ test('email verification is single-use and old tokens cannot authenticate',()=>{
   assert.throws(()=>c.requireRecent_(result.token),/Sign in again/);
 });
 
-test('6-digit sign-in code works and is single-use',()=>{
-  const {c,mail}=fixture();
-  c.emailChallenge_({email:'pin@example.org'});
-  const pin=mail[0].body.match(/6-digit sign-in code is: (\d{6})/)[1];
-  const result=c.emailVerify_({email:'pin@example.org',code:pin,create:true,firstName:'Sam',lastName:'Lee'});
-  assert.equal(result.user.role,'student');
-  assert.equal(c.getUserByToken_(result.token).email,'pin@example.org');
-  assert.throws(()=>c.emailVerify_({email:'pin@example.org',code:pin}),/new sign-in/);
-});
-
 test('server grades selected answers and never exposes test keys before submission',()=>{
   const {c}=fixture();
   const session={set:123,focus:'[]',questions:50,mode:'test',key:'staff:private',

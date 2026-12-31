@@ -167,26 +167,12 @@
       const consentTxt=el('span');
       consentTxt.innerHTML='I agree to the <a href="terms.html">Terms &amp; Conditions</a> and acknowledge the <a href="privacy.html">Privacy Policy</a>. If I am under 13, I have parent/guardian permission.';
       consentWrap.append(consentBox,consentTxt);
-      const code=field('6-digit sign-in code','text','123456');
-      code.inp.autocomplete='one-time-code';code.inp.inputMode='numeric';code.inp.maxLength=64;
+      const code=field('Email sign-in code','text','Paste the code from your email');
+      code.inp.autocomplete='one-time-code';code.inp.maxLength=64;
       code.wrap.hidden=true;
       const send=el('button','Send sign-in code','sc-btn');send.type='button';
       const submit=el('button','Verify and sign in','sc-btn');submit.type='button';submit.hidden=true;
       let sentEmail='';
-      const params=new URLSearchParams(location.search);
-      const linkEmail=(params.get('email')||'').trim();
-      const linkCode=(params.get('code')||'').trim();
-      if(linkEmail && /^[a-f0-9]{64}$/i.test(linkCode)){
-        email.inp.value=linkEmail;
-        code.inp.value=linkCode;
-        sentEmail=linkEmail;
-        code.wrap.hidden=true;
-        submit.hidden=false;
-        msg.textContent='Sign-in link ready for '+linkEmail+'. Click "Verify and sign in" to continue.';
-        params.delete('email');params.delete('code');
-        const nextUrl=location.pathname+(params.toString()?'?'+params.toString():'');
-        history.replaceState(null,'',nextUrl);
-      }
       email.inp.oninput=()=>{sentEmail='';code.wrap.hidden=true;submit.hidden=true};
       send.onclick=async()=>{
         if(authTab==='register' && !consentBox.checked){
@@ -197,11 +183,10 @@
         if(!email.inp.reportValidity())return;
         send.disabled=true;msg.textContent='Sending code…';
         try{
-          await SC.api({action:'email.challenge',email:address,returnUrl:location.origin+location.pathname});
+          await SC.api({action:'email.challenge',email:address});
           sentEmail=address;code.wrap.hidden=false;submit.hidden=false;
-          code.inp.value='';
           code.inp.focus();
-          msg.textContent='Check your email for the 6-digit code or tap the sign-in button inside.';
+          msg.textContent='Check your email and paste the single-use code here.';
         }catch(e){msg.textContent=e.message}
         finally{send.disabled=false}
       };
