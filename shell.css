@@ -53,3 +53,43 @@ html[data-theme="light"] {
  .mast a,.mast button,.home button,.home input{transition:none!important}
  .intro,.intro *{animation:none!important}
 }
+
+.mast .account-menu{position:fixed;z-index:1001;width:min(256px,calc(100vw - 16px));box-sizing:border-box;background:var(--bg);border:1px solid var(--line);padding:6px;box-shadow:0 14px 34px #10040b44}
+.mast .account-menu[hidden]{display:none}
+.mast .account-menu a{display:flex;align-items:center;justify-content:flex-start;padding:14px;height:auto;letter-spacing:1px;font-size:14px;text-align:left}
+.mast .account-menu .risk-link{color:var(--red);border-top:1px solid var(--line)}
+.mast .account-menu [aria-current=page]{box-shadow:inset 3px 0 var(--accent);background:var(--card)}
+
+.mast .tabs-site a[data-page="account"] {min-width:0;max-width:clamp(105px,11vw,184px);overflow:hidden;white-space:nowrap}
+@media(min-width:940px) and (max-width:1480px){
+ .mast .wrap{gap:1.4vw}
+ .mast .tabs-site{gap:1.65vw;min-width:0}
+ .mast .tabs-site>a{gap:6px;padding-inline:1px;letter-spacing:.6px}
+ .mast .tabs-site>a:last-of-type{flex-shrink:1}
+}
+@media(max-width:940px){
+ .mast .tabs-site{overflow-x:auto;min-width:0;scrollbar-width:none;gap:10px}
+ .mast .tabs-site>a{flex-shrink:0}
+ .mast .tabs-site a[data-page=account]{max-width:95px}
+}
+@media(max-width:540px){
+ .mast .tabs-site{gap:5px}
+ .mast .tabs-site a[data-page=account]{max-width:64px}
+}
+
+/* Keep the account menu reachable even with a long display name. */
+@media(max-width:860px){
+ .mast .wrap{position:relative}
+ .mast .tabs-site a[data-page="account"]{position:absolute;right:49px;top:5px;height:42px;max-width:min(32vw,180px);text-overflow:ellipsis;white-space:nowrap}
+ .mast .tabs-site{overflow:visible;gap:0}
+ .mast .tabs-site>a{padding-inline:1px}
+ .mast .tabs-site a[data-page=account] svg{display:block;flex:none}
+ .mast .tabs-site a[data-page=account] .sc-avatar{flex-shrink:0}
+}
+@media(max-width:480px){
+ .mast .tabs-site a[data-page=account]{max-width:28vw;gap:5px}
+ .mast .tabs-site>a{font-size:clamp(9px,2.63vw,12px);letter-spacing:.2px}
+}
+
+.mast .account-caption{display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding-block:3px}
+.mast .tabs-site [data-page=account]:focus-visible{outline:2px solid var(--text);outline-offset:2px}

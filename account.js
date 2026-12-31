@@ -79,36 +79,6 @@
     return wrap;
   }
 
-  function resizeAvatarFile(file, size) {
-    const dim = size || 128;
-    return new Promise((resolve, reject) => {
-      if (!file || !file.type.startsWith('image/')) {
-        reject(new Error('Please choose an image file.'));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Could not read that image.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Invalid image file.'));
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = dim;
-          canvas.height = dim;
-          const ctx = canvas.getContext('2d');
-          const minSide = Math.min(img.width, img.height);
-          ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, dim, dim);
-          let dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          if (dataUrl.length > 42000) dataUrl = canvas.toDataURL('image/jpeg', 0.55);
-          if (dataUrl.length > 45000) reject(new Error('Image is still too large after resizing.'));
-          else resolve(dataUrl);
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
   function formatMonthLabel(monthKey) {
     const m = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
     if (!m) return String(monthKey || '');
@@ -126,7 +96,7 @@
     getUser,
     api,
     avatarNode,
-    resizeAvatarFile,
+
     formatMonthLabel,
   };
 })(window);

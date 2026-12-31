@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="account.css">
   <script src="config.js"></script>
   <script src="account.js"></script>
+  <script src="progress.js"></script>
 </head>
 <body class="account">
   <script src="shell.js"></script>
@@ -18,15 +19,9 @@
   </main>
 
   <script>
-    const ALL_ACHIEVEMENTS = [
-      { id: 'joel_torres', name: 'Joel Torres Award', icon: '🏅', description: 'Score 5/50 or lower on a Test.' },
-      { id: 'perfectionist', name: 'Perfectionist', icon: '⭐', description: 'Score 100% on Highlighters or 50/50 on a Test.' },
-      { id: 'quick_draw', name: 'Quick Draw', icon: '⚡', description: 'Score 5/5 on Quick Hits.' },
-      { id: 'hot_streak', name: 'Hot Streak', icon: '👑', description: 'Hold #1 on the weekly leaderboard for 3+ weeks in a row.' },
-      { id: 'first_point', name: 'On the Board', icon: '🐾', description: 'Earn your first positive point on the leaderboard.' },
-    ];
-
     const root = document.getElementById('root');
+    const view=new URLSearchParams(location.search).get('view');
+    const subpage=['progress','command','danger'].includes(view);
     let authTab = 'login';
 
     function el(tag, txt, cls) {
@@ -87,7 +82,10 @@
         if (!file) return;
         err.textContent = 'Resizing photo…';
         try {
-          current = await SC.resizeAvatarFile(file, 128);
+          const result = await SC.crop(file);
+          fileInp.value='';
+          if(!result)return;
+          current=result;
           err.textContent = '';
           refreshGrid();
         } catch (e) { err.textContent = e.message; }
@@ -101,6 +99,7 @@
       const link = document.querySelector('.mast [data-page="account"]');
       if (!link) return;
       const u = SC.getUser();
+      window.refreshAccountMenu?.(u);
       link.replaceChildren();
       if (u) {
         link.appendChild(SC.avatarNode(u.avatar, 'sm user-nav-avatar'));
@@ -118,7 +117,7 @@
       h1.innerHTML = authTab === 'login' ? 'Sign <em>In</em>' : 'Create <em>Account</em>';
       cover.append(kicker, h1);
 
-      const sub = el('p', 'Save your Display Name, profile picture, monthly leaderboard points, streaks, and cosmetic achievements.', 'sc-sub');
+      const sub = el('p', 'Sign in to track your scores.', 'sc-sub');
 
       const tabs = el('div', null, 'sc-tabs');
       const loginTab = el('button', 'Sign In', 'sc-btn ghost small' + (authTab === 'login' ? ' active' : ''));
@@ -174,7 +173,7 @@
             });
             SC.setAuth({ token: j.token, user: j.user });
             updateNavAccountLabel();
-            renderProfile(j.user, j.achievements || [], null);
+            renderProfile(j.user, j.achievements || [], j.summary);
           } catch (e) { msg.textContent = e.message; submit.disabled = false; }
         };
         card.append(rowNames, dn.wrap, email.wrap, pass.wrap, pfp.wrap, submit, msg);
@@ -183,13 +182,22 @@
       root.replaceChildren(cover, sub, tabs, card);
     }
 
+    function profileName(person) {
+      const heading=el('h2',null,'profile-display');
+      const title=SC.identity(person);
+      if(title)heading.append(el('span','['+title+']','profile-title'));
+      heading.append(document.createTextNode((title?' ':'')+person.displayName));
+      return heading;
+    }
+
     function renderProfile(user, achievements, summary) {
+      if(subpage){SC.openPage(root,view,user);return}
       const headerCard = el('div', null, 'sc-card');
       const top = el('div', null, 'sc-between');
       const left = el('div', null, 'sc-row-flex');
       left.append(SC.avatarNode(user.avatar, 'lg'));
       const text = el('div');
-      text.append(el('div', 'Signed in', 'kicker'), el('h2', user.displayName));
+      text.append(el('div', 'Signed in', 'kicker'), profileName(user));
       text.append(el('div', user.fullName + (user.email ? ' · ' + user.email : ''), 'sc-note'));
       left.append(text);
 
@@ -199,48 +207,26 @@
         try { await SC.api({ action: 'logout', token: SC.getToken() }); } catch (_) {}
         SC.clearAuth();
         updateNavAccountLabel();
-        renderAuthScreen();
+        location.replace('account.html');
       };
       top.append(left, outBtn);
       headerCard.append(top);
 
-      const b = (summary && summary.breakdown) || { highlighter: 0, test: 0, quickhits: 0, total: 0 };
-      const statsCard = el('div', null, 'sc-card subtle');
-      statsCard.append(el('h3', 'This Month (' + SC.formatMonthLabel((summary && summary.month) || new Date().toISOString().slice(0, 7)) + ')'));
-      const stats = el('div', null, 'sc-grid-2');
-      [
-        [(b.total > 0 ? '+' : '') + b.total, 'Total Points'],
-        [(b.highlighter > 0 ? '+' : '') + b.highlighter, 'Highlighters'],
-        [(b.test > 0 ? '+' : '') + b.test, 'Test'],
-        [(b.quickhits > 0 ? '+' : '') + b.quickhits, 'Quick Hits'],
-        [summary && summary.top1Weeks ? ('#1 · ' + summary.top1Weeks + 'W') : '0W', 'Weekly #1 Streak'],
-      ].forEach(([v, k]) => {
-        const s = el('div', null, 'sc-stat');
-        s.append(el('div', String(v), 'v'), el('div', k, 'k'));
-        stats.append(s);
-      });
-      statsCard.append(stats);
-
-      const achCard = el('div', null, 'sc-card');
-      achCard.append(
-        el('h3', 'Achievements (Cosmetic Only)'),
-        el('p', 'Badges are purely for display on your profile and the leaderboard.', 'sc-note')
-      );
-      const unlockedIds = new Set((achievements || []).map(a => a.id));
-      const achGrid = el('div', null, 'sc-grid');
-      ALL_ACHIEVEMENTS.forEach(a => {
-        const has = unlockedIds.has(a.id);
-        const item = el('div', null, 'sc-ach-card' + (has ? ' unlocked' : ''));
-        item.append(el('div', has ? a.icon : '🔒', 'sc-ach-icon'));
-        const info = el('div');
-        info.append(el('div', a.name + (has ? ' ✓' : ''), 'sc-ach-name'), el('div', a.description, 'sc-ach-desc'));
-        item.append(info);
-        achGrid.append(item);
-      });
-      achCard.append(achGrid);
-
+      const achCard = SC.badges(achievements);
       const editCard = el('div', null, 'sc-card subtle');
-      editCard.append(el('h3', 'Edit Profile'));
+      const title=el('select',null,'sc-select');
+      const rank=SC.identity({...user,title:''});
+      title.append(new Option(rank?rank+' (rank)':'No title',''));
+      for(const choice of user.titles||[]) if(choice!==rank)title.append(new Option(choice,choice));
+      title.value=user.title===rank?'':user.title||'';
+      if(user.titles?.length){
+        const label=el('label','Title','sc-field');
+        label.append(title);editCard.append(label);
+      }
+      if(user.streak)headerCard.append(el('span','#1 · '+user.streak,'sc-badge streak'));
+
+
+      editCard.prepend(el('h3', 'Edit Profile'));
       const dn = field('Display Name', 'text', 'Shown on top of the leaderboard', user.displayName);
       dn.inp.maxLength = 32;
       const names = el('div', null, 'sc-grid-2');
@@ -256,7 +242,7 @@
         saveBtn.disabled = true;
         try {
           const j = await SC.api({
-            action: 'updateProfile',
+            action: 'updateProfile', title:title.value,
             token: SC.getToken(),
             displayName: dn.inp.value,
             firstName: fn.inp.value,
@@ -270,47 +256,38 @@
       };
       editCard.append(dn.wrap, names, pfp.wrap, saveBtn, msg);
 
-      const recentCard = el('div', null, 'sc-card subtle');
-      recentCard.append(el('h3', 'Recent Points History'));
-      const recent = (summary && summary.recent) || [];
-      if (!recent.length) {
-        recentCard.append(el('p', 'No score events yet. Play Quick Hits or join Highlighters / Test to start earning points.', 'sc-note'));
-      } else {
-        const tbl = el('table', null, 'sc-table');
-        const head = el('tr');
-        ['Source', 'Result', 'Points', 'Date'].forEach(h => head.append(el('th', h)));
-        tbl.append(head);
-        recent.forEach(r => {
-          const tr = el('tr');
-          tr.append(
-            el('td', r.source),
-            el('td', r.note || (r.correct + '/' + r.total)),
-            el('td', (r.points > 0 ? '+' : '') + r.points),
-            el('td', r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '')
-          );
-          tbl.append(tr);
-        });
-        recentCard.append(tbl);
-      }
-
-      root.replaceChildren(headerCard, statsCard, achCard, editCard, recentCard);
+      root.replaceChildren(SC.cover('My','Profile'),headerCard,...(achCard?[achCard]:[]),editCard);
     }
 
     async function boot() {
       const token = SC.getToken();
+      if(subpage && token){SC.openPage(root,view,SC.getUser());return}
       if (!token) { renderAuthScreen(); return; }
-      root.replaceChildren(el('p', 'Loading account…', 'sc-sub'));
+      root.replaceChildren(SC.skeleton());
       try {
-        const j = await SC.api({ action: 'me', token });
+        const j = await SC.api({ action: 'me', token, navigationOnly:true });
         SC.setAuth({ token, user: j.user });
         updateNavAccountLabel();
         renderProfile(j.user, j.achievements || [], j.summary);
       } catch (e) {
         if (/sign in/i.test(e.message)) { SC.clearAuth(); updateNavAccountLabel(); }
         renderAuthScreen();
+        root.append(el('p',e.message,'sc-msg'));
       }
     }
-    boot();
+    const id=new URLSearchParams(location.search).get('id');
+    if(id){
+      root.replaceChildren(SC.skeleton());
+      SC.api({action:'profile',id}).then(p=>{
+        const card=el('div',null,'sc-card');
+        card.append(SC.avatarNode(p.avatar,'lg'),profileName(p));
+        const badges=SC.badges(p.achievements);
+        const back=el('a','Back to standings','sc-btn ghost');back.href='leaderboard.html';
+        root.replaceChildren(SC.cover('Cadet','Profile'),card,...(badges?[badges]:[]));
+        if(p.results?.length)root.append(SC.results(p.results));
+        root.append(back);
+      }).catch(e=>root.textContent=e.message);
+    }else if(!window.localReview || !new URLSearchParams(location.search).has('review'))boot();
   </script>
 </body>
 </html>

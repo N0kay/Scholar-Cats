@@ -46,6 +46,78 @@
   active();
   window.addEventListener('hashchange', active);
   const theme = nav.querySelector('button');
+  const accountTab=nav.querySelector('[data-page="account"]');
+  // Ellipsize only the label, keeping the avatar and the account menu accessible.
+  function fitAccountName(){
+    const value=Array.from(accountTab.childNodes).find(n=>n.nodeType===Node.TEXT_NODE && n.data.trim());
+    if(!value)return;
+    const label=document.createElement('span');
+    label.className='account-caption';
+    label.textContent=value.data;
+    accountTab.title=value.data;
+    value.replaceWith(label);
+  }
+  fitAccountName();
+  new MutationObserver(fitAccountName).observe(accountTab,{childList:true});
+  const flyout=document.createElement('div');
+  flyout.className='account-menu';
+  flyout.id='account-menu';
+  flyout.hidden=true;
+  flyout.setAttribute('aria-label','Profile pages');
+  accountTab.after(flyout);
+  accountTab.setAttribute('aria-controls',flyout.id);
+  const close=()=>{
+    flyout.hidden=true;
+    accountTab.setAttribute('aria-expanded','false');
+  };
+  let leaveTimer;
+  function open(){
+    clearTimeout(leaveTimer);
+    if(!signedUser)return;
+    const r=accountTab.getBoundingClientRect();
+    flyout.hidden=false;
+    flyout.style.top=(r.bottom-1)+'px';
+    flyout.style.left=Math.max(8,Math.min(innerWidth-flyout.offsetWidth-8,r.right-flyout.offsetWidth))+'px';
+    accountTab.setAttribute('aria-expanded','true');
+  }
+  function populate(user){
+    signedUser=user;
+    close();
+    const pages=[['','My Profile'],['progress','My Progress']];
+    if(['commander','co-commander'].includes(user?.role))pages.push(['command','Commander Portal']);
+    pages.push(['danger','Danger Zone']);
+    flyout.replaceChildren();
+    for(const [id,label] of pages){
+      const a=document.createElement('a');
+      a.href='account.html'+(id?'?view='+id:'');
+      a.textContent=label;
+      if(id==='danger')a.className='risk-link';
+      if(account && location.search===a.search)a.setAttribute('aria-current','page');
+      flyout.append(a);
+    }
+    if(!user)accountTab.removeAttribute('aria-expanded');
+  }
+  populate(signedUser);
+  window.refreshAccountMenu=populate;
+  for(const target of [accountTab,flyout]){
+    target.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')open()});
+    target.addEventListener('pointerleave',()=>{leaveTimer=setTimeout(close,180)});
+    target.addEventListener('focusout',e=>{if(!flyout.contains(e.relatedTarget) && e.relatedTarget!==accountTab)close()});
+  }
+  accountTab.addEventListener('click',e=>{
+    if(signedUser && !matchMedia('(hover:hover)').matches && flyout.hidden){
+      e.preventDefault();open();
+    }
+  });
+  accountTab.addEventListener('keydown',e=>{
+    if(signedUser && e.key==='ArrowDown'){
+      e.preventDefault();open();flyout.firstElementChild.focus();
+    }
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!flyout.hidden){close();accountTab.focus()}});
+  document.addEventListener('pointerdown',e=>{if(!accountTab.contains(e.target)&&!flyout.contains(e.target))close()});
+  addEventListener('resize',close);
+  addEventListener('scroll',close,{passive:true});
   function apply(light) {
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
     nav.querySelector('img').src = light ? 'assets/cat-light.png' : 'assets/cat.png';

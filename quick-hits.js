@@ -1,8 +1,8 @@
 const daily = document.querySelector('#daily');
 const participants = document.querySelector('#people');
-const key = 'scholar-quick-attempt';
 let current, answers = [], busy = false;
 async function api(body) {
+  body.authToken=SC.getToken();
   const r = await fetch(API_URL,{method:'POST',body:JSON.stringify(body)});
   const d = await r.json();
   if(!d.ok)throw Error(d.error || 'Could not load the exercise');
@@ -18,21 +18,19 @@ function button(text,fn) {
   const n=el('button',text);n.type='button';n.onclick=fn;return n;
 }
 function people(rows) {
-  participants.replaceChildren(...(rows.length?rows.map(row=>el('span',row.name)):[el('p','No completions yet today.')]));
+  participants.replaceChildren(...(rows.length?rows.map(row=>el('span','✓ '+row.name)):[el('p','No completions yet today.')]));
 }
 function report(error) {
   const old=daily.querySelector('.error');if(old)old.remove();
   const message=el('p',error.message,'error');message.role='alert';daily.append(message);
 }
-function remember(id) { try{localStorage.setItem(key,id)}catch{} }
-function stored() { try{return localStorage.getItem(key)}catch{return null} }
 function review() {
   daily.replaceChildren(el('h2','Result & Review'),el('p','Your score: '+current.score+' / 5'));
   if(current.linked){
     const pts=current.points!==undefined?current.points:0;
     daily.append(el('p','Leaderboard points: '+(pts>0?'+':'')+pts+' pt'+(Math.abs(pts)===1?'':'s')));
   }
-  if(current.score<5)daily.append(el('p',current.linked?'Save corrections for every missed question below to avoid the -1 no-correction penalty.':'Type corrections for practice. Sign in on the Account page to earn leaderboard points.'));
+  if(current.score<5)daily.append(el('p',current.questions.every((q,i)=>q.answer===q.c||current.corrections[i])?'Corrections complete.':'Correct each missed question to recover one point.'));
   current.questions.forEach((q,i)=>{
     const card=el('div',undefined,'question');
     card.append(el('strong',(i+1)+'. '+q.q),el('p','Your answer: '+q.answer));
@@ -45,7 +43,7 @@ function review() {
         if(busy)return;busy=true;check.disabled=true;
         try{
           const result=await api({action:'daily.correct',id:current.id,index:i,answer:input.value});
-          current=result;input.disabled=true;status.textContent='Correction saved';
+          current=result;review();
         }catch(e){status.textContent=e.message;check.disabled=false}
         finally{busy=false}
       });
@@ -84,36 +82,35 @@ function entry(status) {
   daily.replaceChildren();
   if(!status.open){daily.append(el('p','Quick Hits opens at 8 AM Pacific. Come back for five new questions.'));return}
   daily.append(el('h2','Ready for today?'));
-  const form=el('form'),label=el('label','Your name'),name=el('input');
-  const u=window.SC&&SC.getUser();
-  name.required=true;name.maxLength=40;name.autocomplete='name';if(u)name.value=u.displayName||u.fullName||'';label.append(name);
+  if(!SC.getToken()){
+    const link=el('a','Sign in to start');link.href='account.html';daily.append(link);return;
+  }
+  const form=el('form');
   const start=el('button','Start Quick Hits');start.type='submit';
-  form.append(label,start);
+  form.append(start);
   form.onsubmit=async event=>{
     event.preventDefault();if(busy)return;busy=true;start.disabled=true;
     try{
       const authToken=window.SC?SC.getToken():'';
-      current=await api({action:'daily.join',name:name.value,authToken});
-      remember(current.id);answers=[];exercise();people(current.people);
+      current=await api({action:'daily.join',authToken});
+      answers=[];if(current.finished)review();else exercise();people(current.people);
     }catch(e){report(e);start.disabled=false}
     finally{busy=false}
   };
   daily.append(form);
 }
 async function load() {
+
   try{
-    const status=await api({action:'daily.status'});dateShown=status.date;wasOpen=status.open;people(status.people);
-    const id=stored();
-    if(id){
-      try{
-        const attempt=await api({action:'daily.resume',id});
+    const status=await api({action:'daily.status'});daily.classList.remove('phantom');dateShown=status.date;wasOpen=status.open;people(status.people);
+    if(status.attempt){
+      const attempt=status.attempt;
         if(attempt.date===status.date){
           current=attempt;
           if(attempt.finished){review();return}
           if(attempt.open){try{answers=JSON.parse(localStorage.getItem('quick-draft-'+attempt.id)||'[]')}catch{answers=[]}exercise();return}
           daily.replaceChildren(el('p','This exercise has closed. New questions open at 8 AM Pacific.'));return;
         }
-      }catch(e){if(!/not found/i.test(e.message))throw e}
     }
     entry(status);
   }catch(e){
@@ -124,9 +121,10 @@ async function load() {
 }
 let dateShown, wasOpen;
 setInterval(async()=>{
-  if(busy)return;
+  if(busy||document.hidden)return;
   try{
-    const status=await api({action:'daily.status'});people(status.people);
+    const status=await api({action:'daily.status',peopleOnly:!!current?.finished});people(status.people);
+    if(status.attempt?.finished&&!current?.finished){current=status.attempt;review()}
     if(dateShown!==undefined && (status.date!==dateShown || status.open!==wasOpen)){answers=[];current=null;await load()}
     else if(current&&!current.finished && !status.open){daily.replaceChildren(el('p','This exercise has closed at midnight Pacific.'))}
     dateShown=status.date;wasOpen=status.open;

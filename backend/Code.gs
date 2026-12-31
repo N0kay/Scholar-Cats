@@ -87,11 +87,15 @@ function doGet() {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  lock.tryLock(15000);
+  requestCache_ = {};
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = String(body.action || '').trim();
+    const heartbeat=action==='ping' && body.score==null && body.clockOnly===true;
+    if (!heartbeat && !['leaderboard','daily.status','daily.resume','me','watch','portal','profile','listUsers','progress','danger'].includes(action) && !lock.tryLock(15000)) throw Error('Busy, please retry.');
     const handlers = {
+      portal: portal_, leadership: leadership_, profile: profile_,
+      progress: progress_, danger: danger_, deleteAccount: deleteAccount_,
       // Accounts
       register: handleRegister_,
       login: handleLogin_,
@@ -123,13 +127,19 @@ function doPost(e) {
       'daily.submit': handleDailySubmit_,
       'daily.correct': handleDailyCorrect_,
     };
+    if(['register','updateProfile','rename'].includes(action)) {
+      [body.firstName,body.lastName,body.displayName,body.name].filter(Boolean).forEach(checkName_);
+    }
+    if (['listUsers','awardManual'].includes(action) && !isStaff_(requireUser_(body.authToken||body.token)))
+      throw Error('Command access required.');
     const fn = handlers[action];
-    if (!fn) return json_({ ok: false, error: 'Unknown action: ' + action });
+    if (!Object.prototype.hasOwnProperty.call(handlers,action)) return json_({ ok: false, error: 'Unknown action: ' + action });
+    if(action==='portal' || action==='leadership') body.id=String(body.id||'');
     return json_(fn(body));
   } catch (err) {
     return json_({ ok: false, error: err && err.message ? err.message : String(err) });
   } finally {
-    try { lock.releaseLock(); } catch (_) {}
+    try { if (lock.hasLock()) { SpreadsheetApp.flush(); lock.releaseLock(); } } catch (_) {}
   }
 }
 
@@ -144,21 +154,21 @@ function setupSheets() {
   const ss = getSpreadsheet_();
   ensureSheet_(ss, SHEETS.USERS, [
     'userId', 'email', 'passwordHash', 'salt', 'firstName', 'lastName',
-    'displayName', 'avatar', 'role', 'createdAt',
+    'displayName', 'avatar', 'role', 'createdAt', 'title',
   ]);
   ensureSheet_(ss, SHEETS.TOKENS, [
     'tokenHash', 'userId', 'expiresAt', 'createdAt',
   ]);
   ensureSheet_(ss, SHEETS.SCORES, [
     'eventId', 'userId', 'source', 'sessionCode', 'monthKey', 'weekKey',
-    'correct', 'total', 'top3', 'wroteCorrection', 'points', 'note', 'createdAt',
+    'correct', 'total', 'top3', 'wroteCorrection', 'points', 'note', 'createdAt', 'topics', 'wrong', 'recall', 'attempt',
   ]);
   ensureSheet_(ss, SHEETS.ACHIEVEMENTS, [
     'userId', 'achievementId', 'unlockedAt', 'source',
   ]);
   ensureSheet_(ss, SHEETS.SESSIONS, [
     'code', 'key', 'set', 'status', 'minutes', 'questions', 'mode',
-    'startedAt', 'elapsedBefore', 'awarded', 'createdAt',
+    'startedAt', 'elapsedBefore', 'awarded', 'createdAt', 'focus',
   ]);
   ensureSheet_(ss, SHEETS.PARTICIPANTS, [
     'code', 'id', 'userId', 'name', 'progress', 'score', 'answers',
@@ -172,6 +182,11 @@ function setupSheets() {
 }
 
 function getSpreadsheet_() {
+  if(requestCache_.spreadsheet)return requestCache_.spreadsheet;
+  return requestCache_.spreadsheet=openSpreadsheet_();
+}
+
+function openSpreadsheet_() {
   const active = SpreadsheetApp.getActiveSpreadsheet();
   if (active) return active;
   const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
@@ -189,56 +204,75 @@ function ensureSheet_(ss, name, headers) {
     sh.appendRow(headers);
     sh.setFrozenRows(1);
   }
+  const existing = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0];
+  const missing = headers.filter(h => !existing.includes(h));
+  if (missing.length) sh.getRange(1,existing.length+1,1,missing.length).setValues([missing]);
   return sh;
 }
 
+let requestCache_ = {};
 function getSheet_(name) {
+  if(requestCache_['sheet:'+name])return requestCache_['sheet:'+name];
   const ss = getSpreadsheet_();
   let sh = ss.getSheetByName(name);
   if (!sh) { setupSheets(); sh = ss.getSheetByName(name); }
-  return sh;
+  return requestCache_['sheet:'+name]=sh;
 }
 
 function readTable_(sheetName) {
+  if (requestCache_[sheetName]) return requestCache_[sheetName];
   const sh = getSheet_(sheetName);
   if (!sh || sh.getLastRow() < 2) return [];
   const values = sh.getDataRange().getValues();
   const headers = values[0];
-  return values.slice(1).map((row, idx) => {
+  requestCache_['headers:'+sheetName]=headers;
+  return requestCache_[sheetName] = values.slice(1).map((row, idx) => {
     const obj = { _row: idx + 2 };
-    headers.forEach((h, i) => { obj[h] = row[i]; });
+    headers.forEach((h, i) => { obj[h] = row[i] instanceof Date ? (h === 'date' ? day_(row[i]) : row[i].toISOString()) : row[i]; });
     return obj;
   });
 }
 
+function headersFor_(name,sh) {
+  const key='headers:'+name;
+  return requestCache_[key] || (requestCache_[key]=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0]);
+}
+
 function appendObj_(sheetName, obj) {
   const sh = getSheet_(sheetName);
-  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  sh.appendRow(headers.map(h => obj[h] !== undefined ? obj[h] : ''));
+  const headers = headersFor_(sheetName,sh);
+  sh.appendRow(headers.map(h => cell_(obj[h])));
+  if (requestCache_[sheetName]) requestCache_[sheetName].push(Object.assign({_row:sh.getLastRow()},obj));
 }
 
 function updateRow_(sheetName, rowIndex, patch) {
   const sh = getSheet_(sheetName);
-  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  headers.forEach((h, i) => {
-    if (patch[h] !== undefined) sh.getRange(rowIndex, i + 1).setValue(patch[h]);
-  });
+  const headers = headersFor_(sheetName,sh);
+  const range = sh.getRange(rowIndex,1,1,headers.length);
+  const existing=requestCache_[sheetName]?.find(r=>r._row===rowIndex);
+  const row=existing?headers.map(h=>existing[h]):range.getValues()[0];
+  range.setValues([headers.map((h,i)=>cell_(patch[h] === undefined ? row[i] : patch[h]))]);
+  if(existing) Object.assign(existing,patch);
 }
 
-// ---------------- SECURITY & UTILS ----------------
+function cell_(v) {
+  if (typeof v === 'string' && /^[=+@]/.test(v)) return "'" + v;
+  return v === undefined ? '' : v;
+}
 
 function getHostPasscode_() {
   return PropertiesService.getScriptProperties().getProperty('HOST_PASSCODE') || DEFAULT_PASSCODE;
 }
 
 function assertHostPasscode_(passcode) {
-  if (String(passcode || '') !== getHostPasscode_()) throw new Error('Invalid host passcode.');
+  if (getHostPasscode_() === DEFAULT_PASSCODE || String(passcode || '') !== getHostPasscode_()) throw new Error('Invalid host passcode.');
 }
 
 function assertHostAccess_(body) {
-  if (body.passcode) { assertHostPasscode_(body.passcode); return null; }
+  if (body.passcode && !body.code) { assertHostPasscode_(body.passcode); return null; }
   const s = findSession_(body.code);
   if (!s || s.key !== body.key) throw new Error('Invalid host session.');
+  if(String(s.key).startsWith('staff:') && !isStaff_(requireUser_(body.authToken))) throw Error('Command access required.');
   return s;
 }
 
@@ -271,7 +305,7 @@ function getUserByToken_(token) {
   const hash = sha256Hex_(String(token));
   const now = Date.now();
   const rec = readTable_(SHEETS.TOKENS).find(t => t.tokenHash === hash);
-  if (!rec || new Date(rec.expiresAt).getTime() < now) return null;
+  if (!rec || !(new Date(rec.expiresAt).getTime()>now)) return null;
   return readTable_(SHEETS.USERS).find(u => u.userId === rec.userId) || null;
 }
 
@@ -285,7 +319,7 @@ function sanitizeAvatar_(avatar) {
   const v = String(avatar || '').trim();
   if (!v) return 'preset:cat-crimson';
   if (/^preset:[a-z0-9-]+$/i.test(v)) return v;
-  if (v.startsWith('data:image/') && v.length <= MAX_AVATAR_LEN) return v;
+  if (/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/]+=*$/.test(v) && v.length <= MAX_AVATAR_LEN) return v;
   throw new Error('Avatar image is too large or invalid.');
 }
 
@@ -304,8 +338,7 @@ function publicUser_(u, includeEmail) {
 }
 
 function monthKeyOf_(date) {
-  const d = date ? new Date(date) : new Date();
-  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  return day_(date || new Date()).slice(0,7);
 }
 
 function weekKeyOf_(date) {
@@ -391,9 +424,18 @@ function userAchievements_(userId) {
 }
 
 function recordScoreEvent_(opts) {
-  const now = new Date();
+  const now = opts.createdAt ? new Date(opts.createdAt) : new Date();
   const source = String(opts.source || 'highlighter').toLowerCase();
+  if (opts.attempt) {
+    const old = readTable_(SHEETS.SCORES).find(e=>e.userId===opts.userId &&
+      (e.attempt===opts.attempt || (!e.attempt && e.source===source && String(e.sessionCode)===String(opts.sessionCode) &&
+        /^(Session |Quick Hits )/.test(e.note))));
+    if (old) return {event:old, unlocked:[]};
+  }
+
   const event = {
+    topics: JSON.stringify(opts.topics || {}),
+    attempt: opts.attempt || '', wrong: opts.wrong || '', recall: Number(opts.recall || 0),
     eventId: 'evt_' + Utilities.getUuid().slice(0, 12),
     userId: opts.userId,
     source,
@@ -409,6 +451,7 @@ function recordScoreEvent_(opts) {
     createdAt: now.toISOString(),
   };
   appendObj_(SHEETS.SCORES, event);
+  requestCache_.history=null;
 
   const unlocked = [];
   if (event.points > 0 && unlockAchievement_(opts.userId, 'first_point', source)) unlocked.push(ACHIEVEMENT_DEFS.first_point);
@@ -441,6 +484,7 @@ function handleRegister_(body) {
   if (!firstName || !lastName) throw new Error('Enter your first and last name.');
   if (displayName.length > 32) throw new Error('Display name must be 32 characters or fewer.');
 
+  [firstName,lastName,displayName].forEach(checkName_);
   const users = readTable_(SHEETS.USERS);
   if (users.some(u => String(u.email || '').toLowerCase() === email)) {
     throw new Error('An account with that email already exists.');
@@ -462,7 +506,7 @@ function handleRegister_(body) {
   };
   appendObj_(SHEETS.USERS, user);
   const token = issueToken_(userId);
-  return { ok: true, token, user: publicUser_(user, true), achievements: [] };
+  return { ok:true, token, user:member_(user), achievements:[], summary:buildUserSummary_(userId) };
 }
 
 function handleLogin_(body) {
@@ -478,8 +522,8 @@ function handleLogin_(body) {
   return {
     ok: true,
     token,
-    user: publicUser_(user, true),
-    achievements: userAchievements_(user.userId),
+    user: member_(user),
+    achievements: honors_(user).achievements,
     summary: buildUserSummary_(user.userId),
   };
 }
@@ -496,10 +540,11 @@ function handleLogout_(body) {
 
 function handleMe_(body) {
   const user = requireUser_(body.token);
+  if(body.navigationOnly) return {ok:true,user:member_(user),achievements:honors_(user).achievements};
   return {
     ok: true,
-    user: publicUser_(user, true),
-    achievements: userAchievements_(user.userId),
+    user: member_(user),
+    achievements: honors_(user).achievements,
     summary: buildUserSummary_(user.userId),
   };
 }
@@ -524,162 +569,26 @@ function handleUpdateProfile_(body) {
     patch.displayName = dn;
   }
   if (body.avatar !== undefined) patch.avatar = sanitizeAvatar_(body.avatar);
+  [patch.firstName,patch.lastName,patch.displayName].filter(Boolean).forEach(checkName_);
+  if (body.title !== undefined) {
+    if (body.title && !honors_(user).titles.includes(body.title)) throw Error('Title unavailable.');
+    patch.title = body.title;
+  }
   updateRow_(SHEETS.USERS, user._row, patch);
   const updated = Object.assign({}, user, patch);
   return {
     ok: true,
-    user: publicUser_(updated, true),
-    achievements: userAchievements_(user.userId),
+    user: member_(updated),
+    achievements: honors_(user).achievements,
     summary: buildUserSummary_(user.userId),
   };
 }
 
 function handleListUsers_(body) {
-  assertHostAccess_(body);
-  return { ok: true, users: readTable_(SHEETS.USERS).map(u => publicUser_(u, false)) };
+  return {ok:true,users:readTable_(SHEETS.USERS).map(u=>publicUser_(u,false))};
 }
-
-// ---------------- STREAKS & LEADERBOARD ----------------
-
-function computeWeeklyLeaderStreaks_(allScores) {
-  const byWeek = {};
-  allScores.forEach(s => {
-    const wk = String(s.weekKey || '');
-    if (!wk || !s.userId) return;
-    if (!byWeek[wk]) byWeek[wk] = {};
-    byWeek[wk][s.userId] = (byWeek[wk][s.userId] || 0) + Number(s.points || 0);
-  });
-  const weeks = Object.keys(byWeek).sort();
-  const leadersByWeek = {};
-  weeks.forEach(wk => {
-    const entries = Object.keys(byWeek[wk]).map(uid => [uid, byWeek[wk][uid]]);
-    entries.sort((a, b) => b[1] - a[1]);
-    if (entries.length && entries[0][1] > 0) {
-      const topScore = entries[0][1];
-      leadersByWeek[wk] = entries.filter(e => e[1] === topScore).map(e => e[0]);
-    } else {
-      leadersByWeek[wk] = [];
-    }
-  });
-  const streakByUser = {};
-  if (weeks.length) {
-    const latest = weeks[weeks.length - 1];
-    (leadersByWeek[latest] || []).forEach(uid => {
-      let count = 0;
-      let cursor = latest;
-      while (cursor && (leadersByWeek[cursor] || []).includes(uid)) {
-        count++;
-        cursor = prevWeekKey_(cursor);
-      }
-      streakByUser[uid] = count;
-    });
-  }
-  return { streakByUser };
-}
-
-function buildUserSummary_(userId) {
-  const month = monthKeyOf_(new Date());
-  const all = readTable_(SHEETS.SCORES);
-  const breakdown = { highlighter: 0, test: 0, quickhits: 0, total: 0 };
-  all.filter(s => s.userId === userId && String(s.monthKey) === month).forEach(s => {
-    const p = Number(s.points || 0);
-    if (breakdown[s.source] !== undefined) breakdown[s.source] += p;
-    breakdown.total += p;
-  });
-  const { streakByUser } = computeWeeklyLeaderStreaks_(all);
-  const recent = all
-    .filter(s => s.userId === userId)
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-    .slice(0, 12)
-    .map(s => ({
-      source: s.source,
-      monthKey: s.monthKey,
-      correct: s.correct,
-      total: s.total,
-      points: Number(s.points || 0),
-      note: s.note,
-      createdAt: s.createdAt,
-    }));
-  return { month, breakdown, top1Weeks: streakByUser[userId] || 0, recent };
-}
-
-function handleLeaderboard_(body) {
-  const currentMonth = monthKeyOf_(new Date());
-  const month = /^\d{4}-\d{2}$/.test(String(body.month || '')) ? String(body.month) : currentMonth;
-  const sourceFilter = ['highlighter', 'test', 'quickhits'].includes(String(body.source || '').toLowerCase())
-    ? String(body.source).toLowerCase()
-    : 'all';
-
-  const users = readTable_(SHEETS.USERS);
-  const allScores = readTable_(SHEETS.SCORES);
-  const allAch = readTable_(SHEETS.ACHIEVEMENTS);
-  const { streakByUser } = computeWeeklyLeaderStreaks_(allScores);
-
-  Object.keys(streakByUser).forEach(uid => {
-    if (streakByUser[uid] >= 3) unlockAchievement_(uid, 'hot_streak', 'streak');
-  });
-
-  const monthsSet = {};
-  monthsSet[currentMonth] = true;
-  allScores.forEach(s => { if (s.monthKey) monthsSet[String(s.monthKey)] = true; });
-  const months = Object.keys(monthsSet).sort().reverse();
-
-  const totals = {};
-  const bySource = {};
-  allScores.forEach(s => {
-    if (String(s.monthKey) !== month) return;
-    const uid = String(s.userId || '');
-    if (!uid) return;
-    if (!bySource[uid]) bySource[uid] = { highlighter: 0, test: 0, quickhits: 0, events: 0 };
-    const pts = Number(s.points || 0);
-    if (bySource[uid][s.source] !== undefined) bySource[uid][s.source] += pts;
-    bySource[uid].events += 1;
-    if (sourceFilter === 'all' || s.source === sourceFilter) {
-      totals[uid] = (totals[uid] || 0) + pts;
-    }
-  });
-
-  const achByUser = {};
-  allAch.forEach(a => {
-    if (!achByUser[a.userId]) achByUser[a.userId] = [];
-    const def = ACHIEVEMENT_DEFS[a.achievementId];
-    if (def) achByUser[a.userId].push(def);
-  });
-
-  const rows = users.map(u => {
-    const uid = u.userId;
-    const bs = bySource[uid] || { highlighter: 0, test: 0, quickhits: 0, events: 0 };
-    return {
-      userId: uid,
-      displayName: String(u.displayName || u.firstName || 'Cadet'),
-      fullName: (String(u.firstName || '') + ' ' + String(u.lastName || '')).trim(),
-      avatar: String(u.avatar || 'preset:cat-crimson'),
-      score: totals[uid] || 0,
-      highlighter: bs.highlighter,
-      test: bs.test,
-      quickhits: bs.quickhits,
-      events: bs.events,
-      top1Weeks: streakByUser[uid] || 0,
-      achievements: achByUser[uid] || [],
-    };
-  }).filter(r => r.events > 0 || r.score !== 0 || r.achievements.length > 0);
-
-  rows.sort((a, b) => b.score - a.score || b.top1Weeks - a.top1Weeks || a.displayName.localeCompare(b.displayName));
-  return {
-    ok: true,
-    month,
-    currentMonth,
-    source: sourceFilter,
-    months,
-    rows,
-    achievementDefs: Object.keys(ACHIEVEMENT_DEFS).map(k => ACHIEVEMENT_DEFS[k]),
-  };
-}
-
-// ---------------- MANUAL AWARD & FINALIZE ----------------
 
 function handleAwardManual_(body) {
-  const s = assertHostAccess_(body);
   const userId = String(body.userId || '');
   const user = readTable_(SHEETS.USERS).find(u => u.userId === userId);
   if (!user) throw new Error('Student account not found.');
@@ -690,6 +599,7 @@ function handleAwardManual_(body) {
   }
   const total = Number(body.total || (source === 'quickhits' ? 5 : 50));
   const correct = Number(body.correct || 0);
+  if(!Number.isInteger(correct)||!Number.isInteger(total)||total<1||correct<0||correct>total) throw Error('Invalid result.');
   const top3 = Boolean(body.top3);
   const wroteCorrection = body.wroteCorrection !== false;
   let points = 0;
@@ -697,10 +607,10 @@ function handleAwardManual_(body) {
   else if (source === 'test') points = scoreTest_(correct, total, top3).points;
   else points = scoreQuickHits_(correct, total, wroteCorrection).points;
 
-  const { event, unlocked } = recordScoreEvent_({
+  const { event } = recordScoreEvent_({
     userId,
     source,
-    sessionCode: body.sessionCode || (s ? s.code : ''),
+    sessionCode: body.sessionCode || '',
     correct,
     total,
     top3,
@@ -708,7 +618,7 @@ function handleAwardManual_(body) {
     points,
     note: String(body.note || ('Manual ' + source + ' award')),
   });
-  return { ok: true, points, event, unlocked, user: publicUser_(user, false) };
+  return { ok: true, points, event, user: publicUser_(user, false) };
 }
 
 function handleFinalizeSession_(body) {
@@ -716,33 +626,40 @@ function handleFinalizeSession_(body) {
   if (!s) throw new Error('Session code and key required.');
   if (s.awarded === 'Yes') throw new Error('Points for this session have already been awarded.');
 
-  const source = String(body.mode || s.mode || 'highlighter').toLowerCase() === 'test' ? 'test' : 'highlighter';
+  const source = String(s.mode || 'highlighter').toLowerCase() === 'test' ? 'test' : 'highlighter';
   const totalQ = Number(s.questions || 50);
+  if(s.status==='running' && remainingSeconds_(s)>0){
+    const pending=readTable_(SHEETS.PARTICIPANTS).some(p=>p.code===s.code && p.score==='');
+    if(pending) throw Error('Stop the session and wait for final scores.');
+  }
   const parts = readTable_(SHEETS.PARTICIPANTS)
     .filter(p => String(p.code) === String(s.code) && p.score !== '')
-    .sort((a, b) => Number(b.score) - Number(a.score) || String(a.name).localeCompare(String(b.name)));
+    .sort(rankCompare_);
 
+  if(!parts.length) throw Error('Wait for submitted scores before awarding points.');
   const awardedList = [];
   const skipped = [];
   parts.forEach((p, idx) => {
     const uid = String(p.userId || '');
     if (!uid) { skipped.push(String(p.name)); return; }
+    if (awardedList.some(x=>x.userId===uid)) return;
     const top3 = idx < 3;
     const correct = Number(p.score);
     const res = source === 'test'
       ? scoreTest_(correct, totalQ, top3)
       : scoreHighlighter_(correct, totalQ, top3);
-    const { unlocked } = recordScoreEvent_({
+    recordScoreEvent_({
       userId: uid,
       source,
-      sessionCode: s.code,
+      sessionCode: s.code, attempt: 'session:'+s.code+':'+s.createdAt,
+      wrong: String(p.wrong || ''), recall:p.recall, topics:sessionTopics_(p),
       correct,
       total: totalQ,
       top3,
       points: res.points,
       note: 'Session ' + s.code + ' (' + source + ')' + (top3 ? ' · Top 3 +1' : ''),
     });
-    awardedList.push({ name: p.name, userId: uid, score: correct, total: totalQ, top3, points: res.points, unlocked });
+    awardedList.push({ name: p.name, userId: uid, score: correct, total: totalQ, top3, points: res.points });
   });
 
   updateRow_(SHEETS.SESSIONS, s._row, { awarded: 'Yes', mode: source, status: 'stopped', startedAt: '' });
@@ -771,16 +688,19 @@ function randomCode_() {
 }
 
 function handleCreateSession_(body) {
-  assertHostPasscode_(body.passcode);
+  if(body.authToken && !body.passcode) {
+    if(!isStaff_(requireUser_(body.authToken))) throw Error('Host access required.');
+  } else assertHostPasscode_(body.passcode);
   const mode = String(body.mode || 'highlighter').toLowerCase() === 'test' ? 'test' : 'highlighter';
-  const code = randomCode_();
-  const key = Utilities.getUuid();
+  let code = randomCode_();
+  while(findSession_(code)) code = randomCode_();
+  const key = body.authToken && !body.passcode ? 'staff:'+Utilities.getUuid() : Utilities.getUuid();
   const set = Math.floor(Math.random() * 100000);
   appendObj_(SHEETS.SESSIONS, {
-    code, key, set,
+    code, key, set, focus: JSON.stringify(focus_()),
     status: 'waiting',
     minutes: Number(body.minutes || 45),
-    questions: Number(body.questions || 50),
+    questions: 50,
     mode,
     startedAt: '',
     elapsedBefore: 0,
@@ -793,9 +713,13 @@ function handleCreateSession_(body) {
 function handleJoinSession_(body) {
   const s = findSession_(body.code);
   if (!s) throw new Error('Session not found.');
-  if (s.status === 'stopped') throw new Error('This session has ended.');
-  const user = getUserByToken_(body.authToken || body.token);
-  const name = String(body.name || (user ? user.displayName : '')).trim();
+  if (s.status === 'stopped' || s.awarded==='Yes' || (s.status==='running' && remainingSeconds_(s)<=0))
+    throw new Error('This session has ended.');
+  const user = body.authToken || body.token ? requireUser_(body.authToken || body.token) : null;
+  if(body.mode && body.mode!==s.mode) throw Error('Open the correct activity for this session.');
+  const name = user ? user.displayName : String(body.name || '').trim();
+  checkName_(name);
+  if (user && readTable_(SHEETS.PARTICIPANTS).some(p=>p.code===s.code && p.userId===user.userId)) throw Error('Already joined this session.');
   if (!name) throw new Error('Enter your name.');
   const id = 'p_' + Utilities.getUuid().slice(0, 12);
   appendObj_(SHEETS.PARTICIPANTS, {
@@ -813,8 +737,8 @@ function handleJoinSession_(body) {
   });
   return {
     ok: true,
-    id,
-    set: Number(s.set),
+    id, name,
+    set: Number(s.set), focus: JSON.parse(s.focus || '[]'),
     questions: Number(s.questions || 50),
     minutes: Number(s.minutes || 45),
     mode: String(s.mode || 'highlighter'),
@@ -830,21 +754,32 @@ function handlePing_(body) {
   const me = parts.find(p => p.id === body.id);
   if (!me) throw new Error('Participant not found.');
 
-  const patch = { progress: String(body.progress || me.progress), updatedAt: new Date().toISOString() };
+  if (me.userId && requireUser_(body.authToken).userId!==me.userId) throw Error('Sign in to continue.');
+  const patch = {progress: String(body.progress || me.progress).slice(0,64), updatedAt: new Date().toISOString()};
   let saved = false;
   if (body.score !== undefined && body.score !== null && body.score !== '') {
-    patch.score = Number(body.score);
-    patch.answers = body.answers ? JSON.stringify(body.answers).slice(0, 45000) : me.answers;
-    if (body.recall !== undefined) patch.recall = body.recall;
-    if (body.wrong !== undefined) patch.wrong = String(body.wrong);
-    saved = true;
+    if (me.score!=='') saved=true;
+    else {
+      if (s.status==='waiting'||s.awarded==='Yes') throw Error('This session is not accepting scores.');
+      if (!Array.isArray(body.answers) || body.answers.length!==Number(s.questions)) throw Error('Incomplete results.');
+      if(!body.answers.every(a=>Array.isArray(a)&&typeof a[0]==='string'&&typeof a[1]==='string'&&typeof a[2]==='string'&&a[2]))throw Error('Invalid answer.');
+      patch.score = body.answers.filter(a=>a[1]===a[2]).length;
+      patch.answers = body.answers ? JSON.stringify(body.answers.map(a=>[a[0],a[1]===a[2]])) : me.answers;
+      if (body.recall !== undefined) patch.recall = Math.round(Math.max(0,Math.min(100,Number(body.recall)||0)));
+      const wrong=String(body.wrong||'').split(',').filter(Boolean).map(Number);
+      if(wrong.length!==body.answers.length-patch.score || wrong.some((k,i)=>!Number.isInteger(k)||k<1||k>body.answers.length||i&&k<=wrong[i-1]))
+        throw Error('Invalid answer order.');
+      patch.wrong=wrong.join(',');
+      saved = true;
+    }
   }
-  updateRow_(SHEETS.PARTICIPANTS, me._row, patch);
+  const clockOnly=body.clockOnly===true && body.score==null;
+  if (!clockOnly && (patch.score!==undefined || me.progress!==patch.progress)) updateRow_(SHEETS.PARTICIPANTS, me._row, patch);
 
-  const updatedParts = readTable_(SHEETS.PARTICIPANTS).filter(p => String(p.code) === String(s.code));
+  const updatedParts = parts;
   const remaining = remainingSeconds_(s);
   const status = (s.status === 'running' && remaining <= 0) ? 'stopped' : String(s.status);
-  if (status === 'stopped' && s.status !== 'stopped') {
+  if (!clockOnly && status === 'stopped' && s.status !== 'stopped') {
     updateRow_(SHEETS.SESSIONS, s._row, { status: 'stopped', elapsedBefore: Number(s.minutes || 45) * 60 });
   }
   return {
@@ -855,7 +790,7 @@ function handlePing_(body) {
     minutes: Number(s.minutes || 45),
     remaining,
     saved,
-    board: updatedParts.map(p => ({ name: String(p.name), score: p.score === '' ? '' : Number(p.score) })),
+    board: (saved || me.score!=='' || status==='stopped'?updatedParts:[]).map(p => ({ wrong:p.wrong, recall:p.recall, name: String(p.name), score: p.score === '' ? '' : Number(p.score) })),
     joined: updatedParts.length,
     finished: updatedParts.filter(p => p.score !== '').length,
   };
@@ -865,7 +800,8 @@ function handleLeave_(body) {
   const s = findSession_(body.code);
   if (!s) return { ok: true };
   const p = readTable_(SHEETS.PARTICIPANTS).find(r => String(r.code) === String(s.code) && r.id === body.id);
-  if (p) getSheet_(SHEETS.PARTICIPANTS).deleteRow(p._row);
+  if (p?.userId && requireUser_(body.authToken).userId!==p.userId) throw Error('Sign in to continue.');
+  if (p && p.score==='' && s.awarded!=='Yes') getSheet_(SHEETS.PARTICIPANTS).deleteRow(p._row);
   return { ok: true };
 }
 
@@ -882,7 +818,7 @@ function handleWatch_(body) {
     remaining: remainingSeconds_(s),
     people: parts.map(p => ({
       id: p.id,
-      userId: String(p.userId || ''),
+      linked: Boolean(p.userId),
       name: String(p.name),
       progress: String(p.progress),
       score: p.score === '' ? '' : Number(p.score),
@@ -894,7 +830,10 @@ function handleWatch_(body) {
 
 function handleControl_(body) {
   const s = assertHostAccess_(body);
+  if (s.awarded==='Yes') throw Error('Already finalized.');
   const next = String(body.status || '');
+  if(s.status==='stopped' && next!=='stopped') throw Error('Session closed.');
+  if(!['running','paused','stopped'].includes(next)) throw Error('Invalid command.');
   const now = new Date();
   let elapsed = Number(s.elapsedBefore || 0);
   if (s.status === 'running' && s.startedAt) elapsed += (now.getTime() - new Date(s.startedAt).getTime()) / 1000;
@@ -908,22 +847,28 @@ function handleControl_(body) {
 
 function handleSettings_(body) {
   const s = assertHostAccess_(body);
+  if(s.awarded==='Yes') throw Error('Session closed.');
   const patch = {};
   if (body.minutes) patch.minutes = Math.max(1, Math.min(1440, Number(body.minutes)));
-  if (body.questions) patch.questions = Math.max(1, Number(body.questions));
-  if (body.mode && s.status === 'waiting') {
-    patch.mode = String(body.mode).toLowerCase() === 'test' ? 'test' : 'highlighter';
+  if (body.questions && s.status==='waiting' && Number(body.questions)!==Number(s.questions)) {
+    const n=Number(body.questions);
+    if(!Number.isInteger(n) || n<1 || n> (s.mode==='test'?200:50) || (s.mode!=='test' && n%10)) throw Error('Invalid question count.');
+    patch.questions = n;
   }
+
   updateRow_(SHEETS.SESSIONS, s._row, patch);
   return handleWatch_(body);
 }
 
 function handleRename_(body) {
   const s = assertHostAccess_(body);
+  checkName_(body.name || '');
   const name = String(body.name || '').trim().slice(0, 40);
   if (!name) throw new Error('Name cannot be empty.');
   const p = readTable_(SHEETS.PARTICIPANTS).find(r => String(r.code) === String(s.code) && r.id === body.id);
   if (!p) throw new Error('Student not found.');
+  checkName_(name);
+  if (p.userId) throw Error('Account names are fixed.');
   updateRow_(SHEETS.PARTICIPANTS, p._row, { name, updatedAt: new Date().toISOString() });
   return { ok: true, id: p.id, name };
 }
@@ -931,7 +876,7 @@ function handleRename_(body) {
 function handleRemove_(body) {
   const s = assertHostAccess_(body);
   const p = readTable_(SHEETS.PARTICIPANTS).find(r => String(r.code) === String(s.code) && r.id === body.id);
-  if (p) getSheet_(SHEETS.PARTICIPANTS).deleteRow(p._row);
+  if (p && s.awarded!=='Yes') getSheet_(SHEETS.PARTICIPANTS).deleteRow(p._row);
   return { ok: true };
 }
 
@@ -939,7 +884,7 @@ function handleRemove_(body) {
 
 function pacificNow_() {
   const now = new Date();
-  const date = Utilities.formatDate(now, PACIFIC_TZ, 'yyyy-MM-dd');
+  const date = day_(now);
   const hour = Number(Utilities.formatDate(now, PACIFIC_TZ, 'H'));
   return { date, hour, open: hour >= 8 && hour < 24 };
 }
@@ -952,9 +897,11 @@ function dailyQuestionsForDate_(dateStr) {
   }
   if (bank.length < 5) bank = FALLBACK_DAILY;
   const seed = Number(dateStr.replace(/-/g, '')) || 1;
+  const focus = focus_();
+  bank = bank.slice().sort((a,b)=>Number(focus.includes(topic_(b[0])))-Number(focus.includes(topic_(a[0]))));
   const picked = [];
   for (let i = 0; i < 5; i++) {
-    const row = bank[(seed + i * 7) % bank.length];
+    const row = bank[(seed + i) % (focus.length ? Math.min(bank.length,Math.max(5,Math.ceil(bank.length*.65))) : bank.length)];
     const opts = [String(row[1]), String(row[3] || 'Option B'), String(row[4] || 'Option C'), String(row[5] || 'Option D')];
     // Deterministic shuffle
     for (let j = opts.length - 1; j > 0; j--) {
@@ -997,23 +944,34 @@ function formatDailyAttempt_(rec, people) {
 
 function dailyPeople_(dateStr) {
   return readTable_(SHEETS.DAILY)
-    .filter(r => r.date === dateStr && r.finished === 'Yes')
-    .map(r => ({ name: String(r.name), score: Number(r.score || 0) }));
+    .filter(r => r.date === dateStr && r.finished === 'Yes' && r.userId)
+    .map(r => ({ name: String(r.name) }));
 }
 
-function handleDailyStatus_() {
-  const { date, open } = pacificNow_();
-  return { ok: true, date, open, people: dailyPeople_(date) };
+function todayAttempt_(body) {
+  const user = requireUser_(body.authToken || body.token);
+  const {date,open} = pacificNow_();
+  if (!open) throw Error('Quick Hits opens at 8 AM Pacific.');
+  const rec = readTable_(SHEETS.DAILY).filter(r=>r.userId===user.userId && r.date===date)
+    .sort((a,b)=>Number(b.finished==='Yes')-Number(a.finished==='Yes'))[0];
+  if (body.id && (!rec || rec.id!==body.id)) throw Error('Attempt not found.');
+  return {user,rec,date};
+}
+
+function handleDailyStatus_(body) {
+  const {date,open} = pacificNow_();
+  const people = dailyPeople_(date);
+  const rec = open && body.authToken && !body.peopleOnly && todayAttempt_(body).rec;
+  return {ok:true,date,open,people,attempt:rec ? formatDailyAttempt_(rec,people) : null};
 }
 
 function handleDailyJoin_(body) {
-  const { date, open } = pacificNow_();
-  if (!open) throw new Error('Quick Hits opens at 8 AM Pacific.');
-  const user = getUserByToken_(body.authToken || body.token);
-  const name = String(body.name || (user ? user.displayName : '')).trim().slice(0, 40);
-  if (!name) throw new Error('Enter your name.');
+  const {user,rec:existing,date} = todayAttempt_(body);
+  if (existing) return formatDailyAttempt_(existing,dailyPeople_(date));
+  const name = user.displayName;
   const id = 'qh_' + Utilities.getUuid().slice(0, 12);
-  const qs = dailyQuestionsForDate_(date);
+  const prior = readTable_(SHEETS.DAILY).find(r=>r.date===date);
+  const qs = prior ? JSON.parse(prior.questionsJson) : dailyQuestionsForDate_(date);
   const rec = {
     id,
     date,
@@ -1033,18 +991,18 @@ function handleDailyJoin_(body) {
 }
 
 function handleDailyResume_(body) {
-  const rec = readTable_(SHEETS.DAILY).find(r => r.id === body.id);
+  const {rec} = todayAttempt_(body);
   if (!rec) throw new Error('Attempt not found.');
   return formatDailyAttempt_(rec, dailyPeople_(rec.date));
 }
 
 function handleDailySubmit_(body) {
-  const rec = readTable_(SHEETS.DAILY).find(r => r.id === body.id);
+  const {rec} = todayAttempt_(body);
   if (!rec) throw new Error('Attempt not found.');
   if (rec.finished === 'Yes') return formatDailyAttempt_(rec, dailyPeople_(rec.date));
   const qs = JSON.parse(rec.questionsJson || '[]');
   const answers = Array.isArray(body.answers) ? body.answers : [];
-  if (answers.filter(Boolean).length < qs.length) throw new Error('Answer all five questions.');
+  if (answers.length!==qs.length || !qs.every((q,i)=>q.o.includes(answers[i]))) throw new Error('Answer all five questions.');
   const score = qs.filter((q, i) => answers[i] === q.c).length;
   const wroteCorrection = score === qs.length;
 
@@ -1054,7 +1012,7 @@ function handleDailySubmit_(body) {
     const { event } = recordScoreEvent_({
       userId: rec.userId,
       source: 'quickhits',
-      sessionCode: rec.date,
+      sessionCode: rec.date, attempt:'daily:'+rec.date, topics:dailyTopics_(qs,answers),
       correct: score,
       total: qs.length,
       wroteCorrection,
@@ -1076,13 +1034,14 @@ function handleDailySubmit_(body) {
 }
 
 function handleDailyCorrect_(body) {
-  const rec = readTable_(SHEETS.DAILY).find(r => r.id === body.id);
+  const {rec} = todayAttempt_(body);
   if (!rec) throw new Error('Attempt not found.');
   const qs = JSON.parse(rec.questionsJson || '[]');
   const ans = JSON.parse(rec.answersJson || '[]');
+  if (rec.finished!=='Yes') throw Error('Submit first.');
   const corr = JSON.parse(rec.correctionsJson || '{}');
   const idx = Number(body.index);
-  if (!qs[idx]) throw new Error('Question not found.');
+  if (!Number.isInteger(idx) || !qs[idx]) throw new Error('Question not found.');
   if (!norm_(body.answer) || norm_(body.answer) !== norm_(qs[idx].c)) {
     throw new Error('Not quite. Type the exact correct answer.');
   }
@@ -1098,6 +1057,7 @@ function handleDailyCorrect_(body) {
       if (evt && evt.wroteCorrection !== 'Yes') {
         const score = Number(rec.score || 0);
         const newPts = scoreQuickHits_(score, qs.length, true).points;
+        if(newPts>0) unlockAchievement_(rec.userId,'first_point','quickhits');
         updateRow_(SHEETS.SCORES, evt._row, {
           wroteCorrection: 'Yes',
           points: newPts,

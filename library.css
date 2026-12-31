@@ -97,3 +97,4 @@ video{width:100%;display:block;height:min(73dvh,147vw);background:black}
  .reels .bottom{font-size:12px}
  .thumb .time{font-size:11px}
 }
+.photo img[src="assets/unit3-ch3.webp"]{object-position:50% 22%}

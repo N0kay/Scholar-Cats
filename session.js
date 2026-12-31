@@ -10,7 +10,7 @@ function nameChannel(code, id) {
 
 async function hostAction(body) {
   const host = H;
-  const request = {code: host.code, key: host.key, ...body};
+  const request = {authToken:SC.getToken(),code: host.code, key: host.key, ...body};
   if (body.action !== 'rename') return api(request);
   const local = nameChannel(host.code, body.id);
   const remote = hostLinks.get(body.id)?.channel;
@@ -35,7 +35,7 @@ async function hostAction(body) {
 }
 
 function receiveRename(sync, event) {
-  if (sync !== studentSync || typeof event.data !== 'string') return;
+  if (S?.linked || sync !== studentSync || typeof event.data !== 'string') return;
   let message;
   try { message = JSON.parse(event.data); } catch { return; }
   const {stage, name} = message || {};
@@ -80,7 +80,8 @@ async function ping() {
   sync.pending = null;
   if (S.ended && S.sent) return stopStudentSync();
   if (!readyToSubmit && (S.st === DONE() || S.ended)) return ping();
-  const delay = success && !document.hidden ? 1000 : 6000;
+  const delay = !success || document.hidden ? 6000 :
+    S.sent ? 4500 : S.status==='running' ? 2000 : 1250;
   sync.timeout = setTimeout(ping, delay);
 }
 
@@ -173,3 +174,51 @@ function missedItem(q, i) {
     input, check, feedback);
   return card;
 }
+
+// Both activities share one landing scene. The live timer and exercise keep their own layout.
+function initSessionScene(){
+  const main=document.querySelector('body.highlighters > main');
+  if(!main)return;
+  const test=document.body.classList.contains('testing');
+  const scene=document.createElement('div');
+  scene.className='session-scene';
+  scene.ariaHidden='true';
+  main.prepend(scene);
+  const heading=document.createElement('div');
+  heading.className='activity-heading';
+  const kicker=document.createElement('p');
+  kicker.textContent='NJROTC  /  Academic Team';
+  const title=document.createElement('h1');
+  title.textContent=test?'Test':'Highlighters';
+  heading.append(kicker,title);
+  main.append(heading);
+  const homeScreen=main.querySelector('#m');
+  function decorate(){
+    const buttons=homeScreen.querySelectorAll('button');
+    const choosing=buttons.length===2 && !homeScreen.querySelector('input,h2');
+    document.body.classList.toggle('choosing',choosing);
+    if(!choosing)return;
+    const icons=['M3 4h18v13H3z M8 21h8 M12 17v4 M9 8l6 3-6 3z','M13 3h7v18h-7 M3 12h13 M10 6l6 6-6 6'];
+    buttons.forEach((button,i)=>{
+      if(button.querySelector('svg'))return;
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24');
+      svg.setAttribute('aria-hidden','true');
+      const shape=document.createElementNS(svg.namespaceURI,'path');
+      shape.setAttribute('d',icons[i]);
+      svg.append(shape);
+      button.prepend(svg);
+    });
+  }
+  new MutationObserver(decorate).observe(homeScreen,{childList:true});
+  decorate();
+
+  function size(){
+    main.style.setProperty('--top-space',(main.getBoundingClientRect().top+scrollY)+'px');
+  }
+  const observer=new ResizeObserver(size);
+  for(const el of document.querySelectorAll('.mast,.local-preview'))observer.observe(el);
+  window.addEventListener('resize',size);
+  size();
+}
+initSessionScene();
