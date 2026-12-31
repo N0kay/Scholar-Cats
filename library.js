@@ -32,10 +32,10 @@ function card(c) {
   const link = document.createElement('a');
   link.className = 'tile';
   link.href = chapterUrl(c);
-  const image = photos[chapters.indexOf(c)];
+  const image = c.photo || 'assets/' + photos[chapters.indexOf(c)];
   link.style.setProperty('--order',chapters.indexOf(c));
   link.innerHTML = `<span class="photo">
-      <img src="assets/${image}" alt="">
+      <img src="${image}" alt="">
       <span class="meta">Unit ${c.unit} <b>/</b> Chapter ${pad(c.chapter)}</span>
       <span class="time">${clock(duration(c.reels))}</span>
     </span>
@@ -146,7 +146,7 @@ function play(index) {
   $('#error').hidden = true;
   video.replaceChildren();
   video.poster = base(item) + '.webp';
-  video.src = base(item) + '.mp4';
+  video.src = item.video || base(item) + '.mp4';
   if (item.chapter.unit > 1 && location.protocol !== 'file:') {
     const track = document.createElement('track');
     track.src = base(item) + '.vtt';
