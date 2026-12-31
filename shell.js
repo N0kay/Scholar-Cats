@@ -4,6 +4,7 @@
   const quick = document.body.classList.contains('quick');
   const leaderboard = document.body.classList.contains('leaderboard');
   const account = document.body.classList.contains('account');
+  const legal = document.body.classList.contains('legal');
   let signedUser = null;
   try {
     localStorage.removeItem('scholarcats_auth_v1');
@@ -22,7 +23,7 @@
   nav.className = 'mast';
   nav.setAttribute('aria-label', 'Scholar Cats');
   const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
-  const library = highlighters || testing || quick || leaderboard || account ? 'index.html' : '';
+  const library = highlighters || testing || quick || leaderboard || account || legal ? 'index.html' : '';
   const logo = '<a class="wordmark" href="' + library + '#home"><img src="assets/cat.png" alt="">Scholar <span>Cats</span></a>';
   const pageMap = {
     highlighters: 'highlighters.html',
@@ -48,6 +49,10 @@
     if (main && !main.id) main.id = 'main-content';
   });
   function active() {
+    if (legal) {
+      for (const a of nav.querySelectorAll('[data-page]')) a.removeAttribute('aria-current');
+      return;
+    }
     const id = account ? 'account' : leaderboard ? 'leaderboard' : testing ? 'test' : quick ? 'quick-hits' : highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
     const page = links.some(link => link[0] === id) ? id : 'home';
     for (const a of nav.querySelectorAll('[data-page]')) {
