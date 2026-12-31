@@ -35,12 +35,36 @@
     leaderboard: 'leaderboard.html',
     account: 'account.html'
   };
-  const tabs = links.map(([id,title,shape]) => {
+  const tab = ([id,title,shape]) => {
     const target = pageMap[id] || (library + '#' + id);
     const label = String(title).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     return '<a href="' + target + '" data-page="' + id + '">' + icon(shape) + label + '</a>';
+  };
+  const activities = new Set(['highlighters', 'test', 'quick-hits', 'brain-brawl']);
+  const activityLinks = links.filter(([id]) => activities.has(id)).map(tab).join('');
+  const tabs = links.map(link => {
+    if (link[0] === 'highlighters') return `
+      <details class="activities-menu">
+        <summary>Activities ${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
+        <div class="activity-links">${activityLinks}</div>
+      </details>`;
+    return activities.has(link[0]) ? '' : tab(link);
   }).join('');
   nav.innerHTML = '<div class="wrap">' + logo + '<div class="tabs-site">' + tabs + '</div><button type="button" aria-label="Switch to light theme"></button></div>';
+  const menu = nav.querySelector('.activities-menu');
+  const summary = menu.querySelector('summary');
+  menu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      summary.focus();
+    }
+  });
+  const dismiss = event => {
+    if (!menu.contains(event.target)) menu.open = false;
+  };
+  document.addEventListener('pointerdown', dismiss);
+  document.addEventListener('focusin', dismiss);
+  menu.querySelector('.activity-links').addEventListener('click', () => menu.open = false);
   const skip = document.createElement('a');
   skip.className = 'skip-link';
   skip.href = '#main-content';
@@ -94,6 +118,7 @@
   function open(){
     clearTimeout(leaveTimer);
     if(!signedUser)return;
+    menu.open=false;
     const r=accountTab.getBoundingClientRect();
     flyout.hidden=false;
     flyout.style.top=(r.bottom-1)+'px';

@@ -29,8 +29,8 @@ html[data-theme="light"] {
 .wordmark{font:24px/1 var(--display);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
 .wordmark span{color:var(--accent);margin-left:.2em}
 .wordmark img{object-fit:contain;width:40px;height:44px;margin-right:11px}
-.tabs-site{align-self:stretch;gap:clamp(18px,3vw,48px);margin-left:auto}
-.tabs-site a,.mast button{font:600 13px/1 var(--label);letter-spacing:1.2px;text-transform:uppercase;gap:9px;color:var(--muted);padding:0 4px;height:100%;transition:background .16s,color .16s,box-shadow .16s}
+.tabs-site{align-self:stretch;gap:clamp(12px,2vw,32px);margin-left:auto}
+.tabs-site a,.mast button,.activities-menu summary{font:600 13px/1 var(--label);letter-spacing:1.2px;text-transform:uppercase;gap:9px;color:var(--muted);padding:0 4px;height:100%;transition:background .16s,color .16s,box-shadow .16s}
 .mast svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mast button{background:transparent;cursor:pointer;border:0;display:grid;place-items:center;margin:0;width:36px}
 .tabs-site a:hover,.mast button:hover{color:var(--red);background:var(--card)}
@@ -63,35 +63,43 @@ html[data-theme="light"] {
 .mast .account-menu [aria-current=page]{box-shadow:inset 3px 0 var(--accent);background:var(--card)}
 
 .mast .tabs-site a[data-page="account"] {min-width:0;max-width:clamp(105px,11vw,184px);overflow:hidden;white-space:nowrap}
-@media(min-width:940px) and (max-width:1480px){
- .mast .wrap{gap:1.4vw}
- .mast .tabs-site{gap:1.65vw;min-width:0}
- .mast .tabs-site>a{gap:6px;padding-inline:1px;letter-spacing:.6px}
- .mast .tabs-site>a:last-of-type{flex-shrink:1}
-}
-@media(max-width:940px){
- .mast .tabs-site{overflow-x:auto;min-width:0;scrollbar-width:none;gap:10px}
- .mast .tabs-site>a{flex-shrink:0}
- .mast .tabs-site a[data-page=account]{max-width:95px}
-}
-@media(max-width:540px){
- .mast .tabs-site{gap:5px}
- .mast .tabs-site a[data-page=account]{max-width:64px}
-}
 
-/* Keep the account menu reachable even with a long display name. */
+.activities-menu{position:relative;height:100%}
+.activities-menu summary{display:flex;align-items:center;cursor:pointer;list-style:none}
+.activities-menu summary::-webkit-details-marker{display:none}
+.activities-menu summary svg{width:15px;transition:transform .16s}
+.activities-menu[open] summary svg{transform:rotate(180deg)}
+.activities-menu[open] summary,.activities-menu summary:hover{color:var(--red)}
+.activities-menu:has([aria-current]) summary{box-shadow:inset 0 -3px var(--accent);color:var(--text)}
+.activity-links{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:min(230px,92vw);padding:6px;background:var(--bg);border:1px solid var(--line);box-shadow:var(--shadow)}
+.mast .activity-links a{height:46px;padding:0 14px;gap:12px;font-size:13px;letter-spacing:1px}
+.mast .activity-links svg{display:block}
+.mast .activity-links [aria-current]{background:var(--card);color:var(--red)}
+.mast .tabs-site>a{white-space:nowrap}
+@media(min-width:861px) and (max-width:1100px){
+ .mast .wrap{gap:14px}
+ .mast .tabs-site{gap:12px}
+ .mast .tabs-site>a,.activities-menu summary{letter-spacing:.4px;gap:5px}
+ .mast .tabs-site>a:not([data-page=account]) svg{display:none}
+}
 @media(max-width:860px){
  .mast .wrap{position:relative}
- .mast .tabs-site a[data-page="account"]{position:absolute;right:49px;top:5px;height:42px;max-width:min(32vw,180px);text-overflow:ellipsis;white-space:nowrap}
- .mast .tabs-site{overflow:visible;gap:0}
- .mast .tabs-site>a{padding-inline:1px}
+ .mast .tabs-site{position:static}
+ .activities-menu{position:static}
+ .mast .tabs-site a[data-page="account"]{position:absolute;right:45px;top:5px;height:42px;max-width:min(32vw,180px)}
  .mast .tabs-site a[data-page=account] svg{display:block;flex:none}
  .mast .tabs-site a[data-page=account] .sc-avatar{flex-shrink:0}
+ .activities-menu summary{font-size:12px;letter-spacing:.7px;gap:4px}
+ .activities-menu summary svg{display:block}
 }
-@media(max-width:480px){
- .mast .tabs-site a[data-page=account]{max-width:28vw;gap:5px}
- .mast .tabs-site>a{font-size:clamp(9px,2.63vw,12px);letter-spacing:.2px}
+@media(max-width:550px){
+ .mast .tabs-site>a,.activities-menu summary{font-size:clamp(11px,3vw,13px);letter-spacing:.2px;padding:0}
+ .mast .tabs-site a[data-page=account]{max-width:26vw;gap:4px}
 }
-
+@media(max-width:385px){
+ .mast .tabs-site>a[data-page=home]{display:none}
+ .mast .wordmark{font-size:18px}
+ .mast .tabs-site a[data-page=account]{max-width:29vw}
+}
 .mast .account-caption{display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding-block:3px}
 .mast .tabs-site [data-page=account]:focus-visible{outline:2px solid var(--text);outline-offset:2px}

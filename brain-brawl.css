@@ -1,3 +1,5 @@
+.brawl-main [hidden] { display: none !important; }
+.brawl-main { overflow-wrap: anywhere; }
 .brawl-main {
   max-width: 1120px;
   padding-bottom: 64px;
@@ -111,7 +113,7 @@
 /* Setup grid */
 .bb-setup-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 24px;
 }
 
@@ -127,12 +129,12 @@
 
 .bb-diff-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 @media (max-width: 760px) {
-  .bb-diff-grid { grid-template-columns: repeat(3, 1fr); }
+  .bb-diff-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 480px) {
