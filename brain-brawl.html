@@ -21,7 +21,14 @@
       <h1>Brain <em>Brawl</em></h1>
     </div>
 
-    <p class="brawl-sub">Independent practice match against 3 AI cadets. Buzz in with <kbd>Space</kbd>, then answer out loud into your microphone—no hints, pure recall.</p>
+    <p class="brawl-sub">Play against three simulated cadets. Tap Buzz, press <kbd>Space</kbd> or turn on hands-free to play by voice.</p>
+    <details class="bb-rules">
+      <summary>Scoring &amp; competition rules</summary>
+      <p>Competition toss-ups come from CFM, CRM, CDM and Naval Science 1–4. Solo practice draws from the Scholar Cats question bank.</p>
+      <p>Only the cadet who buzzes may answer a toss-up. You have 5 seconds. A correct answer earns 10 points. A miss or timeout costs 5, even below zero. After a miss, the moderator continues the question for the other cadets.</p>
+      <p>The winner gets one bonus in solo practice. You have 15 seconds for 5 extra points with no penalty for a miss. In team play, teammates may collaborate on bonuses.</p>
+      <p>In a room match, the moderator can warn, deduct points or disqualify a team for continued unauthorized communication with teammates or the audience. Answering while a question is being called earns a warning, then a 5-point deduction on repeat offenses. The moderator decides other penalties.</p>
+    </details>
 
     <!-- Sign-in gate -->
     <section id="bb-auth-gate" class="bb-panel bb-center" hidden>
@@ -65,11 +72,11 @@
           </div>
           <label class="bb-check">
             <input type="checkbox" id="bb-audio-only">
-            <span>Audio-only toss-ups (hide text until answered)</span>
+            <span>Audio-only questions (hide text until answered)</span>
           </label>
           <label class="bb-check">
-            <input type="checkbox" id="bb-neg" checked>
-            <span>Interrupt penalty (-5 pts for wrong buzz mid-question)</span>
+            <input type="checkbox" id="bb-hands">
+            <span>Hands-free · Say “Buzz” to interrupt</span>
           </label>
         </div>
       </div>
@@ -86,7 +93,7 @@
           <h2>Microphone Check</h2>
           <span id="bb-mic-badge" class="bb-badge">Checking browser…</span>
         </div>
-        <p id="bb-mic-note" class="bb-muted">During your turn you have <strong>5 seconds</strong> of silence to answer. As long as you keep speaking, the clock pauses so you can finish long answers.</p>
+        <p id="bb-mic-note" class="bb-muted">Say “Buzz” and wait for “Go” before answering. For a bonus, wait for “Go” and answer directly. Keep this tab open and your screen awake. Your browser may process speech online.</p>
         <div class="bb-setup-actions">
           <button type="button" id="bb-test-mic" class="bb-btn bb-btn-secondary">Test Microphone</button>
           <button type="button" id="bb-test-voice" class="bb-btn bb-btn-secondary">Test Voice</button>
@@ -100,6 +107,7 @@
 
     <!-- Live Arena -->
     <section id="bb-arena" hidden aria-live="polite">
+      <p id="bb-hands-status" class="bb-muted" role="status" hidden></p>
       <div class="bb-topbar">
         <div class="bb-meta">
           <span id="bb-qnum" class="bb-pill">Q 1 / 15</span>

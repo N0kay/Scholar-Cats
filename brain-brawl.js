@@ -83,9 +83,8 @@
   };
 
   const POST_READ_WINDOW_MS = 5000;
-  const ANSWER_SILENCE_MS = 5000;
-  const MAX_ANSWER_MS = 35000;
-  const SPEAKING_GRACE_MS = 1800;
+  const TOSS_MS = 5000;
+  const BONUS_MS = 15000;
   const DIAL_CIRCUMFERENCE = 2 * Math.PI * 46;
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -114,7 +113,7 @@
   let players = [];
   let lockedOut = new Set();
   let reviewLog = [];
-  let stats = { correct: 0, wrong: 0, negs: 0, buzzTimes: [] };
+  let stats = { correct: 0, wrong: 0, bonuses: 0, buzzTimes: [] };
 
   let readStartAt = 0;
   let estimatedReadMs = 6000;
@@ -131,12 +130,13 @@
   // Speech recognition state
   let activeRec = null;
   let activeTranscript = '';
-  let lastSpeechAt = 0;
-  let answerStartedAt = 0;
-  let silenceRemainingMs = ANSWER_SILENCE_MS;
-  let lastTickAt = 0;
-  let speechEndedSinceLastWord = false;
   let micAvailable = Boolean(SpeechRec);
+  let handsFree = false;
+  let bonuses = [];
+  let bonus = null;
+  let resumeWord = 0;
+  let wakeLock = null;
+  let cancelVoice = null;
 
   // ---------------- HELPERS ----------------
 
@@ -177,6 +177,7 @@
   }
 
   function stopSpeaking() {
+    cancelVoice?.();
     if (synth) {
       try { synth.cancel(); } catch (_) {}
     }
@@ -193,7 +194,7 @@
       r.onend = null;
       r.onspeechstart = null;
       r.onspeechend = null;
-      try { r.stop(); } catch (_) {}
+      try { r.abort ? r.abort() : r.stop(); } catch (_) {}
     }
   }
 
@@ -261,17 +262,24 @@
   function populateVoices() {
     const sel = $('bb-voice');
     if (!sel || !synth) return;
-    const prev = sel.value;
+    const prev = sel.dataset.choice;
+    sel.onchange = () => sel.dataset.choice = sel.value;
     const voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
     sel.replaceChildren();
     if (!voices.length) {
       sel.append(el('option', 'Default system voice'));
       return;
     }
+    // Prefer enhanced system voices when installed, preserving explicit choices.
+    function quality(v) {
+      const enhanced = /natural|enhanced|premium|neural|siri/i.test(v.name);
+      return (enhanced ? 20 : 0) + (v.lang === 'en-US' ? 4 : 0) + (v.default ? 2 : 0) + (v.localService === false ? 1 : 0);
+    }
+    voices.sort((a, b) => quality(b) - quality(a));
     voices.forEach((v, i) => {
       const opt = el('option', `${v.name} (${v.lang})`);
       opt.value = v.name;
-      if (prev ? v.name === prev : (v.default || i === 0)) opt.selected = true;
+      if (prev ? v.name === prev : i === 0) opt.selected = true;
       sel.append(opt);
     });
   }
@@ -305,28 +313,38 @@
       const voice = getSelectedVoice();
       if (voice) u.voice = voice;
       u.rate = opts.rate || Number($('bb-speed')?.value || 1.0);
+      u.lang = voice?.lang || 'en-US';
+      u.rate *= 0.96;
       u.pitch = 1.0;
 
       let finished = false;
       const done = () => {
         if (finished) return;
         finished = true;
+        if (cancelVoice === done) cancelVoice = null;
         if (startedIn === round && av) av.classList.remove('is-speaking');
         clearTimeout(timeout);
         resolve();
       };
 
+      cancelVoice = done;
       u.onstart = () => { if (av) av.classList.add('is-speaking'); };
       u.onboundary = ev => { if (!finished && startedIn === round && opts.onBoundary) opts.onBoundary(ev); };
       u.onend = done;
       u.onerror = () => {
-        if (startedIn === round && !finished) opts.onFailure?.();
+        if (startedIn === round && !finished) {
+          opts.onFailure?.();
+          if (handsFree) disableHands('Moderator voice unavailable. Use the screen to play.');
+        }
         done();
       };
 
       // Safety fallback in case speechSynthesis stalls in some browsers
       const maxWait = Math.max(2500, text.length * 110 / u.rate + 2500);
-      const timeout = setTimeout(u.onerror, maxWait);
+      const timeout = setTimeout(() => {
+        u.onerror();
+        synth.cancel();
+      }, maxWait);
 
       try {
         synth.speak(u);
@@ -488,7 +506,11 @@
       out.textContent = 'Speech recognition is not supported in this browser. Try Chrome, Edge, or Safari.';
       return;
     }
-    const rec = new SpeechRec();
+    let rec;
+    try { rec = new SpeechRec(); } catch {
+      out.textContent = 'Microphone unavailable. You can type your answers.';
+      return;
+    }
     rec.lang = 'en-US';
     rec.interimResults = true;
     rec.maxAlternatives = 1;
@@ -547,6 +569,7 @@
   async function startMatch() {
     const errEl = $('bb-setup-error');
     errEl.hidden = true;
+    stopSpeaking();
     const token = window.SC?.getToken?.();
     if (!token) {
       showSection('auth');
@@ -560,11 +583,20 @@
     startBtn.textContent = 'Loading bank…';
 
     try {
+      // Ask before the first clue, so the permission dialog cannot cost a turn.
+      if ($('bb-hands').checked && navigator.mediaDevices?.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+          stream.getTracks().forEach(track => track.stop());
+        } catch {
+          throw Error('Allow microphone access for hands-free play, or turn it off to use the on-screen buzzer.');
+        }
+      }
       const count = Number($('bb-count').value) || 15;
       const res = await window.SC.api({
         action: 'brawl.questions',
         authToken: token,
-        count,
+        count: count * 2,
         topics: Array.from(selectedTopics)
       });
       if (!res.questions || !res.questions.length) {
@@ -574,16 +606,29 @@
         availableTopics = res.topics;
         renderTopics();
       }
-      questions = res.questions;
+      const pairs = Math.min(count, Math.floor(res.questions.length / 2));
+      if (!pairs) throw Error('Choose more topics for a toss-up and a bonus.');
+      questions = res.questions.slice(0, pairs);
+      bonuses = res.questions.slice(pairs, pairs * 2);
       qIndex = -1;
       reviewLog = [];
-      stats = { correct: 0, wrong: 0, negs: 0, buzzTimes: [] };
+      stats = { correct: 0, wrong: 0, bonuses: 0, buzzTimes: [] };
       paused = false;
       micAvailable = Boolean(SpeechRec);
       matchActive = true;
       $('bb-diff-pill').textContent = `Lvl ${selectedDiff} · ${getDiffObj().name}`;
       initPlayers();
       showSection('arena');
+      handsFree = $('bb-hands').checked;
+      $('bb-hands-status').hidden = !handsFree;
+      $('bb-hands-status').classList.remove('is-warning');
+      $('bb-hands-status').textContent = 'Hands-free · Say “Buzz” and answer after “Go”';
+      if (handsFree) {
+        muted = false;
+        $('bb-mute').textContent = 'Voice On';
+        $('bb-mute').setAttribute('aria-pressed', 'false');
+        keepAwake();
+      }
       nextQuestion();
     } catch (e) {
       if (/sign in/i.test(e.message)) showSection('auth');
@@ -614,13 +659,13 @@
     }
 
     currentQ = questions[qIndex];
+    bonus = null;
     lockedOut.clear();
     players.forEach(p => { p.status = 'Listening…'; p.bubble = ''; });
     renderPlayers();
 
     $('bb-qnum').textContent = `Q ${qIndex + 1} / ${questions.length}`;
     $('bb-cat').textContent = currentQ.category || 'General studies';
-    $('bb-phase').textContent = 'Reading toss-up…';
     $('bb-answer-box').hidden = true;
     $('bb-next').hidden = true;
     $('bb-buzz').disabled = false;
@@ -628,53 +673,50 @@
     $('bb-read-fill').style.width = '0%';
     setDial(1, 'LIVE', '');
 
-    const words = currentQ.q.split(/\s+/);
+    readClue(0);
+  }
+
+  function readClue(offset) {
+    const words = currentQ.q.trim().split(/\s+/);
+    const remaining = words.slice(offset);
+    const speed = Number($('bb-speed').value);
+    const duration = Math.max(900, remaining.length * 1000 / (2.7 * speed));
     let audioOnly = $('bb-audio-only').checked && synth && !muted;
-    const speed = Number($('bb-speed').value || 1.0);
-    estimatedReadMs = Math.max(3200, (words.length / (2.7 * speed)) * 1000);
-    readStartAt = performance.now();
-    readProgress = 0;
+    const display = $('bb-question-text');
+    const started = performance.now();
+    if (!offset) readStartAt = started;
+    estimatedReadMs = duration * words.length / remaining.length;
     phase = 'reading';
-
-    const qTextEl = $('bb-question-text');
-    qTextEl.textContent = audioOnly ? '🎧 Audio-only toss-up — listen closely and buzz when ready!' : '';
-
-    // Schedule bot buzzes for this question
+    readProgress = offset / words.length;
+    $('bb-phase').textContent = offset ? 'Continuing toss-up…' : 'Reading toss-up…';
+    $('bb-buzz').disabled = lockedOut.has('human');
+    $('bb-pause').disabled = lockedOut.size > 0;
+    function reveal(count) {
+      resumeWord = Math.min(words.length, offset + count);
+      readProgress = resumeWord / words.length;
+      $('bb-read-fill').style.width = readProgress * 100 + '%';
+      display.textContent = audioOnly && !muted ? 'Listen for the clue' : words.slice(0, resumeWord).join(' ');
+    }
+    reveal(1);
+    if (!lockedOut.has('human') && handsFree) listen('buzz');
     scheduleBotBuzzes();
-
-    // Visual progressive text reveal synced smoothly with speech
-    let boundaryDriven = false;
-    const revealUpTo = frac => {
-      readProgress = clamp(frac, readProgress, 1);
-      $('bb-read-fill').style.width = `${Math.round(readProgress * 100)}%`;
-      if (!audioOnly) {
-        const count = Math.max(1, Math.ceil(readProgress * words.length));
-        qTextEl.textContent = words.slice(0, count).join(' ');
-      }
-    };
-
+    let synced = false;
     readTickTimer = setInterval(() => {
-      if (paused || phase !== 'reading') return;
-      if (!boundaryDriven) {
-        revealUpTo((performance.now() - readStartAt) / estimatedReadMs);
-      }
+      if (!synced) reveal(1 + Math.floor((performance.now() - started) * remaining.length / duration));
     }, 90);
-
-    speakText(currentQ.q, {
+    const line = remaining.join(' ');
+    speakText(line, {
       rate: speed,
-      onBoundary: ev => {
-        if (phase !== 'reading') return;
-        boundaryDriven = true;
-        if (typeof ev.charIndex === 'number' && currentQ.q.length > 0) {
-          revealUpTo((ev.charIndex + (ev.charLength || 4)) / currentQ.q.length);
-        }
+      onBoundary: event => {
+        if (typeof event.charIndex !== 'number' || phase !== 'reading') return;
+        synced = true;
+        reveal(line.slice(0, event.charIndex + 1).trim().split(/\s+/).length);
       },
       onFailure: () => { audioOnly = false; },
-      onEndFallback: () => new Promise(r => setTimeout(r, estimatedReadMs))
+      onEndFallback: () => new Promise(resolve => setTimeout(resolve, duration))
     }).then(thisRound(() => {
       if (phase !== 'reading') return;
-      revealUpTo(1);
-      if (!audioOnly || muted) qTextEl.textContent = currentQ.q;
+      reveal(remaining.length);
       enterOpenWindow();
     }));
   }
@@ -720,6 +762,7 @@
     clearInterval(readTickTimer);
     readTickTimer = null;
     phase = 'open';
+    if (lockedOut.has('human')) $('bb-buzz').disabled = true;
     $('bb-phase').textContent = 'Buzzer open — 5 seconds!';
     startDialCountdown(POST_READ_WINDOW_MS);
 
@@ -731,176 +774,146 @@
 
   // ---------------- HUMAN BUZZ & VOICE ANSWER ----------------
 
-  function humanBuzz() {
-    if (paused || lockedOut.has('human')) return;
-    if (phase !== 'reading' && phase !== 'open') return;
-
-    const wasInterrupt = phase === 'reading' && readProgress < 0.96;
-    clearTimers();
-    stopSpeaking();
-
-    phase = 'human_answering';
-    $('bb-pause').disabled = true;
-    stats.buzzTimes.push(Math.round(performance.now() - readStartAt));
-    $('bb-buzz').disabled = true;
-    $('bb-phase').textContent = 'Your turn! Answer out loud';
-    players.forEach(p => { if (p.id === 'human') p.status = 'Buzzed in!'; });
-    renderPlayers({ human: 'is-buzzed' });
-
-    const box = $('bb-answer-box');
-    const transcriptEl = $('bb-transcript');
-    const statusEl = $('bb-listen-status');
-    box.hidden = false;
-    transcriptEl.textContent = 'Say your answer…';
-    statusEl.textContent = 'Listening… you have 5 seconds of silence (keeps pausing while you speak!)';
-    $('bb-fallback-input').value = '';
-    $('bb-fallback-wrap').hidden = true;
-    $('bb-done-speaking').hidden = false;
-
-    activeTranscript = '';
-    lastSpeechAt = 0;
-    answerStartedAt = performance.now();
-    silenceRemainingMs = ANSWER_SILENCE_MS;
-    lastTickAt = performance.now();
-    speechEndedSinceLastWord = false;
-
-    startHumanMic();
-    startSmartAnswerClock(wasInterrupt);
+  async function keepAwake() {
+    if (!navigator.wakeLock || document.hidden || wakeLock || !handsFree || !matchActive || paused) return;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!matchActive || paused || !handsFree || wakeLock) return lock.release();
+      wakeLock = lock;
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+    } catch { /* Screen lock support varies by device. */ }
   }
 
-  function startHumanMic() {
+  function releaseScreen() {
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
+  }
+
+  function disableHands(message) {
+    handsFree = false;
+    releaseScreen();
+    $('bb-hands-status').hidden = false;
+    $('bb-hands-status').textContent = message;
+    $('bb-hands-status').classList.add('is-warning');
+  }
+
+  function keyboardAnswer() {
     stopRecognition();
-    function useKeyboard() {
+    micAvailable = false;
+    if (handsFree) disableHands('Microphone unavailable. Tap Buzz and type to continue.');
+    $('bb-fallback-wrap').hidden = false;
+    $('bb-done-speaking').hidden = true;
+    $('bb-listen-status').textContent = 'Type your answer below.';
+    $('bb-fallback-input').value = activeTranscript;
+    $('bb-fallback-input').focus();
+  }
+
+  function listen(mode) {
+    stopRecognition();
+    const buzzing = mode === 'buzz';
+    function failed() {
       stopRecognition();
-      micAvailable = false;
-      $('bb-fallback-wrap').hidden = false;
-      $('bb-done-speaking').hidden = true;
-      $('bb-phase').textContent = 'Your turn! Type your answer';
-      $('bb-transcript').textContent = '';
-      $('bb-listen-status').textContent = 'Type your answer below.';
-      $('bb-fallback-input').value = activeTranscript;
-      $('bb-fallback-input').focus();
-      lastSpeechAt = 0;
-      silenceRemainingMs = ANSWER_SILENCE_MS;
+      if (buzzing) disableHands('Voice buzzer unavailable. Tap Buzz or press Space.');
+      else keyboardAnswer();
     }
-    if (!micAvailable) return useKeyboard();
-    const rec = new SpeechRec();
+    if (!SpeechRec || !micAvailable) return failed();
+    let rec;
+    try { rec = new SpeechRec(); } catch { return failed(); }
+    activeRec = rec;
     rec.lang = 'en-US';
     rec.continuous = true;
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    activeRec = rec;
-
-    rec.onspeechstart = () => {
-      lastSpeechAt = performance.now();
-      speechEndedSinceLastWord = false;
-    };
-
-    rec.onresult = ev => {
-      if (phase !== 'human_answering') return;
-      const full = Array.from(ev.results).map(r => r[0].transcript).join(' ').trim();
-      if (full && full !== activeTranscript) {
-        activeTranscript = full;
-        lastSpeechAt = performance.now();
-        // Reset the silence grace cleanly while the cadet is talking
-        silenceRemainingMs = ANSWER_SILENCE_MS;
-        $('bb-transcript').textContent = `"${activeTranscript}"`;
-      }
-    };
-
-    rec.onspeechend = () => {
-      speechEndedSinceLastWord = true;
-    };
-
-    rec.onerror = useKeyboard;
-    rec.onend = () => {
-      if (!activeTranscript) useKeyboard();
-    };
-    try { rec.start(); } catch (_) { useKeyboard(); }
-  }
-
-  function startSmartAnswerClock(wasInterrupt) {
-    clearInterval(answerTimer);
-    answerTimer = setInterval(() => {
-      if (paused || phase !== 'human_answering') return;
-      const now = performance.now();
-      const dt = now - lastTickAt;
-      lastTickAt = now;
-
-      const totalElapsed = now - answerStartedAt;
-      const currentlySpeaking = lastSpeechAt > 0 && (now - lastSpeechAt < SPEAKING_GRACE_MS) && !speechEndedSinceLastWord;
-
-      if (currentlySpeaking && totalElapsed < MAX_ANSWER_MS) {
-        // Pause countdown while actively talking!
-        $('bb-listen-status').textContent = 'Keep talking — clock paused!';
-        setDial(silenceRemainingMs / ANSWER_SILENCE_MS, 'TALK', 'paused');
+    rec.onresult = event => {
+      if (rec !== activeRec) return;
+      const results = Array.from(event.results, r => r[0].transcript.trim());
+      if (buzzing) {
+        const heard = results.at(-1);
+        if (/^(buzz|buz|buzz in|buzzer)[.!?]*$/i.test(heard)) humanBuzz();
         return;
       }
-
-      silenceRemainingMs = Math.max(0, silenceRemainingMs - dt);
-      const frac = silenceRemainingMs / ANSWER_SILENCE_MS;
-      const secs = (silenceRemainingMs / 1000).toFixed(1) + 's';
-      if (micAvailable) $('bb-listen-status').textContent = activeTranscript
-        ? 'Finished speaking? Click "Done Speaking" or wait to submit.'
-        : 'Listening… speak your answer clearly!';
-      setDial(frac, secs, silenceRemainingMs <= 1500 ? 'urgent' : '');
-
-      if (silenceRemainingMs <= 0 || totalElapsed >= MAX_ANSWER_MS) {
-        submitHumanAnswer(micAvailable ? activeTranscript : $('bb-fallback-input').value, wasInterrupt);
-      }
-    }, 100);
+      const heard = results.join(' ').trim();
+      activeTranscript = heard;
+      $('bb-transcript').textContent = heard;
+    };
+    rec.onerror = event => {
+      if (event.error !== 'no-speech' && event.error !== 'aborted') failed();
+    };
+    rec.onend = () => {
+      if (rec !== activeRec) return;
+      if (!buzzing && activeTranscript) return;
+      try { rec.start(); } catch { failed(); }
+    };
+    try { rec.start(); } catch { failed(); }
   }
 
-  function submitHumanAnswer(rawAnswer, wasInterrupt) {
+  function humanBuzz() {
+    if (paused || lockedOut.has('human') || !['reading', 'open'].includes(phase)) return;
+    stats.buzzTimes.push(Math.round(performance.now() - readStartAt));
+    claim(players.find(p => p.isHuman));
+    beginAnswer();
+  }
+
+  function claim(player) {
+    round++;
+    clearTimers();
+    stopRecognition();
+    stopSpeaking();
+    phase = 'claimed';
+    $('bb-buzz').disabled = true;
+    $('bb-pause').disabled = true;
+    player.status = 'Answering…';
+    $('bb-phase').textContent = player.isHuman ? 'Your turn' : player.name + ' buzzed in';
+    renderPlayers({ [player.id]: 'is-buzzed' });
+  }
+
+  async function beginAnswer() {
+    const turn = round;
+    if (handsFree) await speakText('Go.');
+    if (turn !== round) return;
+    phase = 'human_answering';
+    const limit = bonus ? BONUS_MS : TOSS_MS;
+    $('bb-answer-box').hidden = false;
+    $('bb-transcript').textContent = '';
+    $('bb-listen-status').textContent = 'Listening for your answer';
+    $('bb-phase').textContent = bonus ? 'Bonus · 15 seconds' : 'Toss-up · 5 seconds';
+    $('bb-fallback-input').value = '';
+    $('bb-fallback-wrap').hidden = true;
+    $('bb-done-speaking').hidden = false;
+    activeTranscript = '';
+    startDialCountdown(limit);
+    answerTimer = setTimeout(submitHumanAnswer, limit);
+    if (micAvailable) listen('answer');
+    else keyboardAnswer();
+  }
+
+  function submitHumanAnswer() {
     if (phase !== 'human_answering') return;
-    clearInterval(answerTimer);
-    answerTimer = null;
+    const answer = (micAvailable ? activeTranscript : $('bb-fallback-input').value).trim();
+    clearTimers();
     stopRecognition();
     $('bb-answer-box').hidden = true;
-
-    const answer = String(rawAnswer || '').trim();
-    const isCorrect = answer.length > 0 && gradeSpokenAnswer(answer, currentQ.a);
-    const human = players.find(p => p.id === 'human');
-    human.bubble = answer ? `"${answer}"` : '(no answer)';
-
-    if (isCorrect) {
-      human.score += 10;
-      human.status = '+10 pts · Correct!';
+    const human = players.find(p => p.isHuman);
+    human.bubble = answer || 'Time expired';
+    const correct = gradeSpokenAnswer(answer, (bonus || currentQ).a);
+    if (bonus) return scoreBonus(human, correct);
+    if (correct) {
       stats.correct++;
-      resolveAnsweredCorrect(human, `Correct! "${currentQ.a}" (+10 pts)`);
+      human.score += 10;
+      human.status = '+10 · Correct';
+      resolveAnsweredCorrect(human, 'Correct! ' + currentQ.a + ' (+10)');
     } else {
-      const useNeg = $('bb-neg').checked && wasInterrupt;
-      const penalty = useNeg ? 5 : 0;
-      human.score -= penalty;
       stats.wrong++;
-      if (useNeg) stats.negs++;
-      human.status = useNeg ? '-5 pts · Interrupt miss' : 'Wrong · Locked out';
-      lockedOut.add('human');
-      renderPlayers({ human: 'is-wrong' });
-      const msg = answer
-        ? `Not quite (heard "${answer}"). ${useNeg ? '-5 pts. ' : ''}Rebound open!`
-        : `Time's up! ${useNeg ? '-5 pts. ' : ''}Rebound open!`;
-      setVerdict(msg, 'bad');
-      speakText(answer ? 'Incorrect.' : 'Time.').then(thisRound(continueReboundOrEnd));
+      miss(human);
     }
   }
 
-  // ---------------- BOT BUZZ & ANSWER ----------------
-
   function botBuzz(botId) {
-    clearTimers();
-    stopSpeaking();
     const bot = players.find(p => p.id === botId);
     const arch = BOT_ARCHETYPES.find(b => b.id === botId);
     if (!bot || !arch) return;
 
-    const wasInterrupt = phase === 'reading' && readProgress < 0.96;
+    claim(bot);
     phase = 'bot_answering';
-    $('bb-pause').disabled = true;
-    $('bb-buzz').disabled = true;
-    $('bb-phase').textContent = `${bot.name} buzzed in!`;
-    bot.status = 'Answering…';
-    renderPlayers({ [botId]: 'is-buzzed' });
     startDialCountdown(getDiffObj().botAnswerDelay);
 
     const think = setTimeout(() => {
@@ -917,51 +930,36 @@
         bot.bubble = `"${currentQ.a}"`;
         resolveAnsweredCorrect(bot, `${bot.name} got it! "${currentQ.a}" (+10 pts)`);
       } else {
-        const useNeg = $('bb-neg').checked && wasInterrupt;
-        bot.score -= useNeg ? 5 : 0;
-        const fakeWrong = (currentQ.w && currentQ.w.length)
-          ? currentQ.w[Math.floor(Math.random() * currentQ.w.length)]
-          : 'Pass';
-        bot.bubble = `"${fakeWrong}"`;
-        bot.status = useNeg ? '-5 pts · Interrupt miss' : 'Wrong · Locked out';
-        lockedOut.add(botId);
-        renderPlayers({ [botId]: 'is-wrong' });
-        setVerdict(`${bot.name} answered "${fakeWrong}" — incorrect! ${useNeg ? '(-5 pts) ' : ''}Rebound open!`, 'warn');
-        speakText(`${bot.name}, incorrect.`).then(thisRound(continueReboundOrEnd));
+        bot.bubble = currentQ.w?.[0] || 'Pass';
+        miss(bot);
       }
-    }, getDiffObj().botAnswerDelay);
+    }, Math.min(TOSS_MS, getDiffObj().botAnswerDelay));
     botTimers.push(think);
   }
 
-  function continueReboundOrEnd() {
-    if (!matchActive) return;
-    if (lockedOut.size >= players.length) {
-      resolveDeadQuestion('Everyone missed!');
-      return;
-    }
-    // Everyone needs the full clue on a rebound, including after interrupted audio.
-    $('bb-question-text').textContent = currentQ.q;
-    $('bb-read-fill').style.width = '100%';
-    readProgress = 1;
-
-    phase = 'open';
-    $('bb-phase').textContent = 'Rebound open — 5 seconds!';
-    $('bb-buzz').disabled = lockedOut.has('human');
-    startDialCountdown(POST_READ_WINDOW_MS);
-    scheduleBotBuzzes();
-
-    openTimer = setTimeout(() => {
-      if (phase !== 'open') return;
-      resolveDeadQuestion('No one got the rebound.');
-    }, POST_READ_WINDOW_MS);
+  function miss(player) {
+    player.score -= 5;
+    player.status = '−5 · Locked out';
+    lockedOut.add(player.id);
+    phase = 'rebound';
+    renderPlayers({ [player.id]: 'is-wrong' });
+    const message = player.isHuman ? 'That costs you five points.' : player.name + ' loses five points.';
+    setVerdict(message, 'bad');
+    speakText(message).then(thisRound(() => {
+      if (lockedOut.size === players.length) return resolveDeadQuestion('Everyone missed.');
+      if (resumeWord < currentQ.q.trim().split(/\s+/).length) {
+        readClue(resumeWord);
+      } else {
+        scheduleBotBuzzes();
+        enterOpenWindow();
+      }
+    }));
   }
-
-  // ---------------- RESOLVE TOSS-UP ----------------
 
   function resolveAnsweredCorrect(winner, msg) {
     clearTimers();
-    phase = 'resolved';
-    $('bb-pause').disabled = false;
+    phase = 'feedback';
+    $('bb-pause').disabled = true;
     $('bb-buzz').disabled = true;
     $('bb-question-text').textContent = currentQ.q;
     $('bb-read-fill').style.width = '100%';
@@ -971,20 +969,68 @@
     setDial(0, 'DONE', '');
 
     reviewLog.push({ q: currentQ.q, a: currentQ.a, winner: winner.name, isHuman: winner.isHuman });
-    $('bb-next').hidden = false;
+    const result = winner.isHuman ? 'That’s right! Ten points.' : winner.name + ' gets ten points.';
+    const rest = currentQ.q.trim().split(/\s+/).slice(resumeWord).join(' ');
+    const continuation = rest ? 'To finish the question, ' + rest : '';
+    speakText([result, continuation, 'The answer is ' + currentQ.a + '.'].filter(Boolean).join(' '))
+      .then(thisRound(() => startBonus(winner)));
+  }
 
-    speakText(winner.isHuman ? `Correct! ${currentQ.a}.` : `${winner.name} is correct. ${currentQ.a}.`).then(thisRound(() => {
-      if (phase === 'resolved' && !paused) {
-        nextAutoTimer = setTimeout(() => { if (phase === 'resolved' && !paused) nextQuestion(); }, 1800);
-      }
+  function startBonus(winner) {
+    bonus = bonuses[qIndex];
+    phase = 'bonus';
+    $('bb-phase').textContent = winner.isHuman ? 'Your bonus' : winner.name + ' · Bonus';
+    const question = $('bb-question-text');
+    const hideText = $('bb-audio-only').checked && synth && !muted;
+    question.textContent = hideText ? 'Listen for the bonus' : bonus.q;
+    $('bb-cat').textContent = bonus.category || 'Bonus';
+    setDial(1, '15s', '');
+    setVerdict('Bonus · 5 points · No penalty for a miss', 'good');
+    speakText((winner.isHuman ? 'Your bonus. ' : winner.name + ', bonus. ') + bonus.q, {
+      onFailure: () => { question.textContent = bonus.q; }
+    }).then(thisRound(() => {
+      if (winner.isHuman) return beginAnswer();
+      const bot = BOT_ARCHETYPES.find(b => b.id === winner.id);
+      startDialCountdown(BONUS_MS);
+      botTimers.push(setTimeout(() => {
+        scoreBonus(winner, Math.random() < clamp(getDiffObj().botAcc + bot.accShift, 0, 1));
+      }, getDiffObj().botAnswerDelay));
+    }));
+  }
+
+  function scoreBonus(player, correct) {
+    $('bb-question-text').textContent = bonus.q;
+    if (correct) player.score += 5;
+    if (player.isHuman && correct) stats.bonuses++;
+    player.status = correct ? '+5 · Bonus' : 'Bonus missed · 0';
+    player.bubble = correct ? bonus.a : 'Miss';
+    renderPlayers();
+    reviewLog.push({q: 'Bonus · ' + bonus.q, a: bonus.a, winner: correct ? player.name : 'No one'});
+    const result = correct ? 'That’s another five points.' : 'No points on that one.';
+    const message = result + ' The answer is ' + bonus.a + '.';
+    setVerdict(message, correct ? 'good' : 'warn');
+    $('bb-phase').textContent = player.status;
+    advanceAfter(message);
+  }
+
+  function advanceAfter(message) {
+    clearTimers();
+    phase = 'resolved';
+    $('bb-pause').disabled = false;
+    $('bb-next').hidden = false;
+    setDial(0, 'DONE', '');
+    const score = handsFree ? ' Your score is ' + players.find(p => p.isHuman).score + '.' : '';
+    speakText(message + score).then(thisRound(() => {
+      nextAutoTimer = setTimeout(nextQuestion, 1800);
     }));
   }
 
   function resolveDeadQuestion(reason) {
     clearTimers();
     stopSpeaking();
-    phase = 'resolved';
-    $('bb-pause').disabled = false;
+    stopRecognition();
+    phase = 'feedback';
+    $('bb-pause').disabled = true;
     $('bb-buzz').disabled = true;
     $('bb-question-text').textContent = currentQ.q;
     $('bb-read-fill').style.width = '100%';
@@ -995,14 +1041,8 @@
     reviewLog.push({ q: currentQ.q, a: currentQ.a, winner: 'No one', isHuman: false });
     $('bb-next').hidden = false;
 
-    speakText(`${reason} The correct answer is ${currentQ.a}.`).then(thisRound(() => {
-      if (phase === 'resolved' && !paused) {
-        nextAutoTimer = setTimeout(() => { if (phase === 'resolved' && !paused) nextQuestion(); }, 2000);
-      }
-    }));
+    advanceAfter(reason + ' The answer is ' + currentQ.a + '.');
   }
-
-  // ---------------- SUMMARY ----------------
 
   function finishMatch() {
     round++;
@@ -1011,6 +1051,7 @@
     stopRecognition();
     phase = 'idle';
     matchActive = false;
+    releaseScreen();
 
     const ranked = players.slice().sort((a, b) => b.score - a.score);
     const myScore = ranked.find(p => p.isHuman).score;
@@ -1044,7 +1085,7 @@
       [String(stats.wrong), 'Wrong'],
       [acc, 'Buzz Accuracy'],
       [avgBuzz, 'Avg Buzz Time'],
-      [String(stats.negs), 'Interrupt Negs']
+      [String(stats.bonuses), 'Bonuses won']
     ].forEach(([val, lbl]) => {
       const c = el('div', undefined, 'bb-stat-card');
       c.append(el('strong', val), el('span', lbl));
@@ -1070,18 +1111,18 @@
   // ---------------- EVENTS & INIT ----------------
 
   function bindEvents() {
+    $('bb-hands').disabled = !SpeechRec || !synth;
+    if (!synth) $('bb-mic-note').textContent = 'Moderator audio is unavailable in this browser. Use the on-screen questions and buzzer.';
+    if (!synth) $('bb-audio-only').disabled = true;
+    document.addEventListener('visibilitychange', keepAwake);
     $('bb-test-mic').onclick = testMicrophone;
     $('bb-test-voice').onclick = () => speakText('Welcome to Scholar Cats Brain Brawl. Good luck, cadets!');
     $('bb-start').onclick = startMatch;
     $('bb-buzz').onclick = humanBuzz;
-    $('bb-done-speaking').onclick = () => {
-      const wasInt = readProgress < 0.96;
-      submitHumanAnswer(activeTranscript, wasInt);
-    };
+    $('bb-done-speaking').onclick = submitHumanAnswer;
     $('bb-fallback-form').onsubmit = ev => {
       ev.preventDefault();
-      const wasInt = readProgress < 0.96;
-      submitHumanAnswer($('bb-fallback-input').value, wasInt);
+      submitHumanAnswer();
     };
     $('bb-next').onclick = nextQuestion;
 
@@ -1090,14 +1131,21 @@
       $('bb-mute').textContent = muted ? 'Muted' : 'Voice On';
       $('bb-mute').setAttribute('aria-pressed', String(muted));
       if (muted) {
+        if (handsFree) {
+          if (phase === 'reading' || phase === 'open') stopRecognition();
+          disableHands('Voice buzzer off. Tap Buzz or press Space.');
+        }
         stopSpeaking();
-        if (phase === 'open') $('bb-question-text').textContent = currentQ.q;
+        if (bonus) $('bb-question-text').textContent = bonus.q;
+        else if (phase === 'open') $('bb-question-text').textContent = currentQ.q;
       }
     };
 
     $('bb-pause').onclick = () => {
       if (!paused) {
         paused = true;
+        stopRecognition();
+        releaseScreen();
         round++;
         stopSpeaking();
         clearTimers();
@@ -1105,9 +1153,11 @@
         $('bb-pause').textContent = 'Resume';
         $('bb-phase').textContent = 'Paused';
       } else {
-        // Only unclaimed questions can be replayed. Never award points twice.
-        if (phase !== 'resolved') qIndex--;
-        nextQuestion();
+        paused = false;
+        keepAwake();
+        if (phase === 'resolved') return nextQuestion();
+        $('bb-pause').textContent = 'Pause';
+        readClue(0);
       }
     };
 
@@ -1127,7 +1177,8 @@
     document.addEventListener('keydown', ev => {
       if (ev.code !== 'Space') return;
       const tag = (ev.target && ev.target.tagName || '').toLowerCase();
-      if (['input', 'textarea', 'select', 'button', 'a'].includes(tag)) return;
+      if (['input', 'textarea', 'select', 'a'].includes(tag)) return;
+      if (tag === 'button' && arenaSec.contains(ev.target)) return;
       if (arenaSec.hidden || paused || ev.repeat) return;
       if (!$('bb-buzz').disabled) {
         ev.preventDefault();

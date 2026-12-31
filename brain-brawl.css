@@ -823,3 +823,10 @@
   .bb-wave span, .bb-rec-dot { animation: none !important; }
   .bb-buzz-btn, #bb-read-fill { transition: none !important; }
 }
+
+.bb-rules { margin-bottom: 22px; color: var(--muted); }
+.bb-rules summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.bb-rules p { margin-top: 10px; max-width: 78ch; }
+#bb-hands-status { margin-block: 12px; color: var(--good); }
+.bb-form-row select { min-width: 0; }
+#bb-hands-status.is-warning { color: var(--warn); }

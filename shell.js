@@ -45,7 +45,7 @@
   const tabs = links.map(link => {
     if (link[0] === 'highlighters') return `
       <details class="activities-menu">
-        <summary>Activities ${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
+        <summary>${icon('<path d="M2 12h5l3-8 4 16 3-8h5"/>')} Activities</summary>
         <div class="activity-links">${activityLinks}</div>
       </details>`;
     return activities.has(link[0]) ? '' : tab(link);
@@ -53,10 +53,24 @@
   nav.innerHTML = '<div class="wrap">' + logo + '<div class="tabs-site">' + tabs + '</div><button type="button" aria-label="Switch to light theme"></button></div>';
   const menu = nav.querySelector('.activities-menu');
   const summary = menu.querySelector('summary');
-  menu.addEventListener('keydown', event => {
+  let hoverTimer;
+  menu.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'mouse') return;
+    clearTimeout(hoverTimer);
+    close();
+    menu.open = true;
+  });
+  menu.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') hoverTimer = setTimeout(() => menu.open = false, 180);
+  });
+  // Hover has already opened the menu when a mouse user clicks.
+  summary.addEventListener('click', event => {
+    if (event.pointerType === 'mouse' && menu.open) event.preventDefault();
+  });
+  document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.open) {
       menu.open = false;
-      summary.focus();
+      if (menu.contains(event.target)) summary.focus();
     }
   });
   const dismiss = event => {
