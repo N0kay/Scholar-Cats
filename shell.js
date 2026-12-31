@@ -2,6 +2,7 @@
   const highlighters = document.body.classList.contains('highlighters');
   const testing = document.body.classList.contains('testing');
   const quick = document.body.classList.contains('quick');
+  const brawl = document.body.classList.contains('brain-brawl');
   const leaderboard = document.body.classList.contains('leaderboard');
   const account = document.body.classList.contains('account');
   const legal = document.body.classList.contains('legal');
@@ -16,6 +17,7 @@
     ['highlighters', 'Highlighters', '<path d="m6 13 9-10 6 6-10 9-5-5Zm2 3-3 3h5l1-2M3 21h12"/>'],
     ['test', 'Test', '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zm0 9 2 2 4-4m-6 7h6"/>'],
     ['quick-hits', 'Quick Hits', '<path d="M14 2 4 14h7l-1 8 10-13h-7l1-7Z"/>'],
+    ['brain-brawl', 'Brain Brawl', '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/>'],
     ['leaderboard', 'Leaderboard', '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3"/>'],
     ['account', signedUser?.displayName || 'Account', '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-4 14.2-4 16 0"/>']
   ];
@@ -23,12 +25,13 @@
   nav.className = 'mast';
   nav.setAttribute('aria-label', 'Scholar Cats');
   const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
-  const library = highlighters || testing || quick || leaderboard || account || legal ? 'index.html' : '';
+  const library = highlighters || testing || quick || brawl || leaderboard || account || legal ? 'index.html' : '';
   const logo = '<a class="wordmark" href="' + library + '#home"><img src="assets/cat.png" alt="">Scholar <span>Cats</span></a>';
   const pageMap = {
     highlighters: 'highlighters.html',
     test: 'test.html',
     'quick-hits': 'quick-hits.html',
+    'brain-brawl': 'brain-brawl.html',
     leaderboard: 'leaderboard.html',
     account: 'account.html'
   };
@@ -53,7 +56,7 @@
       for (const a of nav.querySelectorAll('[data-page]')) a.removeAttribute('aria-current');
       return;
     }
-    const id = account ? 'account' : leaderboard ? 'leaderboard' : testing ? 'test' : quick ? 'quick-hits' : highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
+    const id = account ? 'account' : leaderboard ? 'leaderboard' : testing ? 'test' : quick ? 'quick-hits' : brawl ? 'brain-brawl' : highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
     const page = links.some(link => link[0] === id) ? id : 'home';
     for (const a of nav.querySelectorAll('[data-page]')) {
       if (a.dataset.page === page) a.setAttribute('aria-current','page');

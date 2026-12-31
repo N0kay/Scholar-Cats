@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Brain Brawl | Scholar Cats</title>
+  <link rel="icon" href="assets/cat.png">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="legal.css">
+  <link rel="stylesheet" href="brain-brawl.css">
+  <script defer src="config.js"></script>
+  <script defer src="account.js"></script>
+  <script defer src="brain-brawl.js"></script>
+</head>
+<body class="brain-brawl">
+  <script src="shell.js"></script>
+  <main id="main-content" class="wrap brawl-main">
+    <div class="chapter-cover brawl-cover">
+      <div class="kicker">Solo Buzzer Arena <span>/</span> Voice Recall</div>
+      <h1>Brain <em>Brawl</em></h1>
+    </div>
+
+    <p class="brawl-sub">Independent practice match against 3 AI cadets. Buzz in with <kbd>Space</kbd>, then answer out loud into your microphone—no hints, pure recall.</p>
+
+    <!-- Sign-in gate -->
+    <section id="bb-auth-gate" class="bb-panel bb-center" hidden>
+      <h2>Sign in required</h2>
+      <p>Brain Brawl pulls live questions from the private Scholar Cats bank. Sign in with your account to start a match.</p>
+      <a class="bb-btn bb-btn-primary" href="account.html">Sign in to play</a>
+    </section>
+
+    <!-- Setup / Lobby -->
+    <section id="bb-setup" class="bb-panel" hidden>
+      <div class="bb-setup-grid">
+        <div class="bb-setup-block">
+          <h2>1. Difficulty Rank</h2>
+          <div id="bb-diff-grid" class="bb-diff-grid" role="radiogroup" aria-label="Difficulty level"></div>
+          <p id="bb-diff-desc" class="bb-diff-desc"></p>
+        </div>
+
+        <div class="bb-setup-block">
+          <h2>2. Match Settings</h2>
+          <div class="bb-form-row">
+            <label for="bb-count">Questions</label>
+            <select id="bb-count">
+              <option value="10">10 Toss-Ups (Quick)</option>
+              <option value="15" selected>15 Toss-Ups (Standard)</option>
+              <option value="20">20 Toss-Ups (Long)</option>
+              <option value="25">25 Toss-Ups (Tournament)</option>
+            </select>
+          </div>
+          <div class="bb-form-row">
+            <label for="bb-speed">Moderator Speed</label>
+            <select id="bb-speed">
+              <option value="0.9">0.9x · Slow</option>
+              <option value="1.0" selected>1.0x · Normal</option>
+              <option value="1.15">1.15x · Brisk</option>
+              <option value="1.3">1.3x · Nationals</option>
+            </select>
+          </div>
+          <div class="bb-form-row">
+            <label for="bb-voice">Moderator Voice</label>
+            <select id="bb-voice"></select>
+          </div>
+          <label class="bb-check">
+            <input type="checkbox" id="bb-audio-only">
+            <span>Audio-only toss-ups (hide text until answered)</span>
+          </label>
+          <label class="bb-check">
+            <input type="checkbox" id="bb-neg" checked>
+            <span>Interrupt penalty (-5 pts for wrong buzz mid-question)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="bb-setup-block bb-topics-block">
+        <h2>3. Topic Focus <small>(optional · leave blank for all)</small></h2>
+        <div id="bb-topics" class="bb-topics">
+          <span class="bb-muted">Topics load with your first match fetch.</span>
+        </div>
+      </div>
+
+      <div class="bb-setup-block bb-mic-block">
+        <div class="bb-mic-head">
+          <h2>Microphone Check</h2>
+          <span id="bb-mic-badge" class="bb-badge">Checking browser…</span>
+        </div>
+        <p id="bb-mic-note" class="bb-muted">During your turn you have <strong>5 seconds</strong> of silence to answer. As long as you keep speaking, the clock pauses so you can finish long answers.</p>
+        <div class="bb-setup-actions">
+          <button type="button" id="bb-test-mic" class="bb-btn bb-btn-secondary">Test Microphone</button>
+          <button type="button" id="bb-test-voice" class="bb-btn bb-btn-secondary">Test Voice</button>
+          <button type="button" id="bb-start" class="bb-btn bb-btn-primary">Start Match</button>
+        </div>
+        <p id="bb-mic-test-out" class="bb-mic-test-out" aria-live="polite"></p>
+      </div>
+
+      <p id="bb-setup-error" class="bb-error" role="alert" hidden></p>
+    </section>
+
+    <!-- Live Arena -->
+    <section id="bb-arena" hidden aria-live="polite">
+      <div class="bb-topbar">
+        <div class="bb-meta">
+          <span id="bb-qnum" class="bb-pill">Q 1 / 15</span>
+          <span id="bb-cat" class="bb-pill bb-pill-accent">General studies</span>
+          <span id="bb-diff-pill" class="bb-pill">Petty Officer</span>
+        </div>
+        <div class="bb-controls">
+          <button type="button" id="bb-mute" class="bb-btn-sm" aria-pressed="false">Voice On</button>
+          <button type="button" id="bb-pause" class="bb-btn-sm">Pause</button>
+          <button type="button" id="bb-quit" class="bb-btn-sm bb-btn-danger">End Match</button>
+        </div>
+      </div>
+
+      <div class="bb-stage">
+        <div class="bb-mod-row">
+          <div class="bb-mod-info">
+            <div class="bb-mod-avatar" aria-hidden="true">
+              <div class="bb-wave"><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div>
+              <div class="bb-mod-label">Moderator Bot</div>
+              <div id="bb-phase" class="bb-phase">Standing by…</div>
+            </div>
+          </div>
+
+          <div class="bb-clock-wrap" aria-label="Countdown timer">
+            <svg id="bb-clock-svg" viewBox="0 0 120 120" width="96" height="96" role="img" aria-label="Timer dial">
+              <circle class="bb-dial-ring" cx="60" cy="60" r="52"/>
+              <g id="bb-dial-ticks"></g>
+              <circle id="bb-dial-progress" class="bb-dial-progress" cx="60" cy="60" r="46"/>
+              <line id="bb-dial-hand" class="bb-dial-hand" x1="60" y1="60" x2="60" y2="20"/>
+              <circle class="bb-dial-pivot" cx="60" cy="60" r="4"/>
+            </svg>
+            <div id="bb-clock-num" class="bb-clock-num">—</div>
+          </div>
+        </div>
+
+        <div id="bb-question-box" class="bb-question-box">
+          <p id="bb-question-text" class="bb-question-text">Press Start to begin the toss-up.</p>
+          <div class="bb-read-bar" aria-hidden="true"><div id="bb-read-fill"></div></div>
+        </div>
+
+        <div id="bb-verdict" class="bb-verdict" hidden></div>
+
+        <!-- Live Microphone Input Area -->
+        <div id="bb-answer-box" class="bb-answer-box" hidden>
+          <div class="bb-listen-head">
+            <span class="bb-rec-dot" aria-hidden="true"></span>
+            <span id="bb-listen-status">Listening… speak your answer clearly!</span>
+          </div>
+          <p id="bb-transcript" class="bb-transcript">Say your answer…</p>
+          <div class="bb-answer-actions">
+            <button type="button" id="bb-done-speaking" class="bb-btn bb-btn-primary">Done Speaking</button>
+          </div>
+          <div id="bb-fallback-wrap" class="bb-fallback-wrap" hidden>
+            <p class="bb-muted">Microphone unavailable. Type your answer before time runs out:</p>
+            <form id="bb-fallback-form" class="bb-fallback-form">
+              <input type="text" id="bb-fallback-input" placeholder="Type your answer…" autocomplete="off">
+              <button type="submit" class="bb-btn bb-btn-primary">Submit</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Buzz Button -->
+        <div class="bb-buzz-row">
+          <button type="button" id="bb-buzz" class="bb-buzz-btn" disabled>
+            <span class="bb-buzz-label">BUZZ</span>
+            <span class="bb-buzz-hint">Spacebar / Tap</span>
+          </button>
+          <button type="button" id="bb-next" class="bb-btn bb-btn-secondary" hidden>Next Toss-Up →</button>
+        </div>
+      </div>
+
+      <!-- 4-Player Podium -->
+      <div id="bb-players" class="bb-players" aria-label="Scoreboard"></div>
+    </section>
+
+    <!-- Post-Match Summary -->
+    <section id="bb-summary" class="bb-panel" hidden>
+      <div class="bb-summary-head">
+        <div>
+          <p class="kicker">Match Complete</p>
+          <h2 id="bb-result-title">Final Standings</h2>
+        </div>
+        <div class="bb-setup-actions">
+          <button type="button" id="bb-rematch" class="bb-btn bb-btn-primary">Play Again</button>
+          <button type="button" id="bb-back-setup" class="bb-btn bb-btn-secondary">Change Settings</button>
+        </div>
+      </div>
+      <div id="bb-standings" class="bb-standings"></div>
+      <div id="bb-my-stats" class="bb-my-stats"></div>
+      <h3 class="bb-review-title">Toss-Up Review</h3>
+      <div id="bb-review" class="bb-review"></div>
+    </section>
+  </main>
+  <script src="site-footer.js"></script>
+</body>
+</html>

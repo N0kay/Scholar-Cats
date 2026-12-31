@@ -110,3 +110,17 @@ test('staff-only hosting and participant submissions are checked through the API
   assert.equal(result.ok,true);
   assert.equal(result.myScore,50);
 });
+
+test('brawl.questions requires sign-in and returns shuffled questions with topics',()=>{
+  const {c,mail}=fixture();
+  const post=body=>JSON.parse(c.doPost({postData:{contents:JSON.stringify(body)}}));
+  assert.equal(post({action:'brawl.questions',count:10}).ok,false);
+  c.emailChallenge_({email:'brawler@example.org'});
+  const code=mail.at(-1).body.match(/[a-f0-9]{64}/)[0];
+  const user=c.emailVerify_({email:'brawler@example.org',code,create:true,firstName:'Alex',lastName:'Chen'});
+  const res=post({action:'brawl.questions',authToken:user.token,count:10});
+  assert.equal(res.ok,true);
+  assert.equal(res.questions.length,10);
+  assert.ok(Array.isArray(res.topics) && res.topics.length>0);
+  assert.ok(res.questions.every(q=>q.q && q.a && q.category));
+});

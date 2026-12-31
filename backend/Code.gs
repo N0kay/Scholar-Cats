@@ -84,7 +84,7 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = String(body.action || '').trim();
     const heartbeat=action==='ping' && body.score==null && body.clockOnly===true;
-    if (!heartbeat && !['leaderboard','daily.status','daily.resume','me','watch','portal','profile','listUsers','progress','danger','siteContact'].includes(action) && !lock.tryLock(15000)) throw Error('Busy, please retry.');
+    if (!heartbeat && !['leaderboard','daily.status','daily.resume','me','watch','portal','profile','listUsers','progress','danger','siteContact','brawl.questions'].includes(action) && !lock.tryLock(15000)) throw Error('Busy, please retry.');
     const handlers = {
       portal: portal_, leadership: leadership_, profile: profile_,
       progress: progress_, danger: danger_, deleteAccount: deleteAccount_,
@@ -118,6 +118,9 @@ function doPost(e) {
       'daily.resume': handleDailyResume_,
       'daily.submit': handleDailySubmit_,
       'daily.correct': handleDailyCorrect_,
+
+      // Independent Brain Brawl Trainer
+      'brawl.questions': handleBrawlQuestions_,
     };
     if(['register','updateProfile','rename'].includes(action)) {
       [body.firstName,body.lastName,body.displayName,body.name].filter(Boolean).forEach(checkName_);
@@ -957,4 +960,61 @@ function handleDailyCorrect_(body) {
     }
   }
   return formatDailyAttempt_(Object.assign({}, rec, patch), dailyPeople_(rec.date));
+}
+
+// ---------------- BRAIN BRAWL TRAINER ----------------
+
+function brawlClassify_(question) {
+  const q = String(question || '').toLowerCase();
+  const topics = [
+    ['Navigation', /map|compass|latitude|longitude|chart|bearing|navigation|orientee|azimuth/],
+    ['Health & fitness', /food|body|fitness|aid\b|exercise|blood|health|diet|drug|alcohol|injur|heart|nutri|muscle|poison/],
+    ['Leadership', /leader|motivat|team|communicat|decision|management|responsib|ethic/],
+    ['Citizenship', /amendment|constitution|government|president|citizen|congress|democra|rights|law\b/],
+    ['Cadet skills', /uniform|rank|drill|salute|njrotc|cadet|insignia|flag|march|enlisted/],
+    ['History', /war\b|battle|history|historical|\b(17|18|19)\d\d\b/],
+    ['Science', /space|orbit|atmospher|earth|ocean|weather|wind|pressure|physics|aircraft/],
+    ['Naval operations', /naval|navy|ship|sea\b|marine|sail|fleet|military|submarine/]
+  ];
+  const hit = topics.find(t => t[1].test(q));
+  return hit ? hit[0] : 'General studies';
+}
+
+function handleBrawlQuestions_(body) {
+  requireUser_(body.authToken || body.token);
+  if (typeof SECURE_QUESTION_BANK === 'undefined' || !Array.isArray(SECURE_QUESTION_BANK) || !SECURE_QUESTION_BANK.length) {
+    throw Error('Private question bank is not configured.');
+  }
+  const rawCount = Number(body.count);
+  const count = Number.isFinite(rawCount) ? Math.max(5, Math.min(50, Math.round(rawCount))) : 15;
+  const topics = Array.isArray(body.topics) ? body.topics.map(t => String(t || '').trim()).filter(Boolean) : [];
+  let pool = SECURE_QUESTION_BANK.map(row => ({
+    q: String(row[0] || '').trim(),
+    a: String(row[1] || '').trim(),
+    category: brawlClassify_(row[0]),
+    source: String(row[2] || '').trim(),
+    w: Array.isArray(row[3]) ? row[3].map(x => String(x || '').trim()).filter(Boolean) : [],
+  })).filter(item => item.q && item.a);
+
+  if (topics.length) {
+    const allowed = new Set(topics);
+    const filtered = pool.filter(item => allowed.has(item.category));
+    if (filtered.length >= 5) pool = filtered;
+  }
+
+  // Fisher-Yates shuffle
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+
+  const availableTopics = Array.from(new Set(SECURE_QUESTION_BANK.map(row => brawlClassify_(row[0])))).sort();
+  return {
+    ok: true,
+    totalAvailable: pool.length,
+    topics: availableTopics,
+    questions: pool.slice(0, count),
+  };
 }
