@@ -1,21 +1,66 @@
-# Local scoring revision
+# Secure deployment
 
-The review server uses sample accounts and in-memory sheets. Run the local checks from the Studio root with `node scholar-preview.cjs --check`. Start the local preview with `node scholar-preview.cjs`. Restarting the process clears sample changes.
+The updated website requires the updated Apps Script backend. The old web app
+does not support email-code sign-in. Test on a private copy before changing the
+production deployment.
 
-## Spreadsheet preparation for a future approved release
+## Install
 
-Use Code.gs, Progress.gs and Recovery.gs together in the same Apps Script project. Work on a private spreadsheet copy first. Set the spreadsheet and project time zones to America/Los_Angeles. Run setupSheets to add missing columns. Keep existing headers, accounts, tokens and events. Set HOST_PASSCODE in Script Properties if the legacy instructor session flow is needed.
+1. Make a private copy of the spreadsheet and Apps Script project. Keep the
+   original and its backups intact. Set both time zones to America/Los_Angeles.
+2. Add Code.gs, Progress.gs, Recovery.gs, Launch.gs, Security.gs and Scoring.gs
+   from this directory. Add SecureBank.gs from the private local
+   `C:\\njrotc-reels\\private-backend\\SecureBank.gs` file to the Apps Script project.
+   Keep that file and spreadsheet private. The bank supplied here was previously
+   public in Git history. Replace both its question banks with fresh private
+   questions before using it for high-stakes assessment. The main bank format is a list of
+   `[question, correctAnswer, category, [wrong1, wrong2, wrong3]]` rows.
+3. Run setupSheets from the editor. Authorize the Sheets and email permissions
+   when prompted. Email sign-in uses MailApp and is subject to Google quotas.
+   The application caps sends at 40 per hour, 80 per UTC day and 3 per address
+   per hour. Adjust limits only after considering abuse and your quota.
+4. Deploy the copy as a web app and point a private website checkout at its URL
+   in config.js. Never commit a private test endpoint. Existing passwords and
+   legacy tokens no longer grant access. Cadets sign in with a single-use code
+   sent to their account email. New accounts require a name.
+5. Test with separate student, commander and co-commander accounts. Verify
+   expired or reused codes, invalid answers, expired sessions, duplicate
+   submissions, unauthorized role changes, deletion, public profiles and
+   command reports. Test both activity modes and Quick Hits.
+6. Verify the intended commander's mailbox by signing in on the copy. For
+   production, the account must sign in with a code before assignment. Set the
+   role on that verified Users row in the private sheet. Only one row should
+   have the commander role.
 
-Set the initial commander's role to `commander` on exactly one verified Users row. The first assignment is manual to prevent a registrant from claiming control. The commander selects a cadet in the Account portal to appoint a co-commander or transfer command. A transfer immediately resets the prior commander's role to student. Commanders and co-commanders can inspect stats and host activities. Role checks run on every staff action. Only the commander can assign leadership.
+## Optional launch reset
 
-## Historical results
+Run only when the owner intends to clear score history. After setupSheets and
+the commander's verified sign-in, set Script Properties LAUNCH_COMMANDER_EMAIL
+to the verified account email and LAUNCH_RESET_CONFIRM to
+`RESET SCORES AND ASSIGN COMMANDER`. Run resetScoresForLaunch once from the
+editor. It copies the spreadsheet before clearing ScoreEvents and Achievements,
+preserves accounts and daily attempts, assigns command and sets a recovery
+cutoff. Check LAUNCH_RESET_STATE and LAUNCH_BACKUP_ID before handling any
+interrupted run. The backup contains private account information.
 
-Run reviewHistory on the copy to inspect counts. restoreHistory adds missing linked results from finalized sessions and finished daily records and fills missing topics when answers survive. It preserves existing event points and manual awards. For a missing timestamp it uses the last participant update for a session, or the attempt creation time for a daily exercise. Review ambiguous and unlinked records against the original sheet. Run reviewHistory again to confirm there are no more recoverable results. These functions are editor-only.
+## Production rollout
 
-## Launch reset
+Install and authorize the tested files in the production project, run
+setupSheets, then deploy a new version of the existing web app deployment
+without changing its URL. Retire any other active legacy deployments that
+still expose password or passcode actions. Verify the production endpoint and
+email delivery before merging the matching website into main. Coordinate the
+backend and website change in a maintenance window. If verification fails,
+disable the affected deployment until repaired.
 
-Install Code.gs, Progress.gs, Recovery.gs and Launch.gs in the existing Apps Script project. Run setupSheets, then set LAUNCH_COMMANDER_EMAIL to the existing account's email and LAUNCH_RESET_CONFIRM to RESET SCORES AND ASSIGN COMMANDER in Script Properties. Run resetScoresForLaunch once from the editor. It creates a spreadsheet backup before clearing score events and achievements, preserves accounts and daily attempt records, assigns the commander role, and records the cutoff for history recovery. Inspect LAUNCH_RESET_STATE and the backup before retrying any interrupted run. Publish a new version of the existing web app deployment and retain its URL. This operation is never exposed through the web API.
+The browser keeps its token in sessionStorage, with an eight-hour server
+expiry. Sensitive actions require a sign-in within ten minutes. Apps Script
+cannot provide an HttpOnly cookie through this GitHub Pages architecture.
+For stronger isolation and abuse protection, migrate authentication and the API
+to a managed backend with secure cookies and centralized rate limiting.
 
-Rank and month totals use ScoreEvents and Pacific dates. Topics use question text and a keyword classifier. Scores without a question record count toward accuracy and trends. Team averages use correct answers divided by total answers. All students in one session or daily window get the same questions. Live session scores enter the ledger when the host finalizes. Quick Hits enters the ledger on submission and updates that event when corrections are complete.
+## Local tests
 
-The preview uses a spreadsheet emulator. Smoke-test Apps Script reads, permissions and a concurrent class on the private copy before switching endpoints. Keep demo accounts and the preview server outside the public site.
+Set SECURE_BANK_FILE to the absolute path of the private SecureBank.gs file,
+then run `node --test backend/tests/security.test.cjs` from the repository.
+The tests simulate Apps Script services and send no email.

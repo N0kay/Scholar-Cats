@@ -14,6 +14,7 @@ function resetScoresForLaunch() {
     const matches=users.filter(u=>String(u.email).trim().toLowerCase()===email);
     if(matches.length!==1)throw Error('Exactly one existing account must match the private email.');
     const target=matches[0];
+    if(!target.emailVerifiedAt)throw Error('The commander must sign in with a verified email first.');
     const userSheet=getSheet_(SHEETS.USERS);
     const headers=userSheet.getRange(1,1,1,userSheet.getLastColumn()).getValues()[0];
     const roleCol=headers.indexOf('role')+1, titleCol=headers.indexOf('title')+1;

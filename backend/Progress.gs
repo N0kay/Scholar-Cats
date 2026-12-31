@@ -126,7 +126,10 @@ function profile_(body) {
   const {achievements,title,streak}=honors_(u);
   const events=history_().filter(e=>e.userId===u.userId);
   const results=events.map(({date,source,correct,total,points})=>({date,source,correct,total,points})).reverse();
-  return {ok:true,displayName:u.displayName,avatar:u.avatar,role:u.role,title,streak,achievements,results};
+  const viewer=getUserByToken_(body.token);
+  const allowed=viewer && (viewer.userId===u.userId || isStaff_(viewer));
+  return {ok:true,displayName:u.displayName,avatar:u.avatar,role:u.role,title,streak,achievements,
+    results:allowed?results:[]};
 }
 
 function topic_(question) {
@@ -294,13 +297,11 @@ function danger_(body) {
 }
 
 function deleteAccount_(body) {
-  const actor=requireUser_(body.token);
+  const actor=requireRecent_(body.token);
   const target=readTable_(SHEETS.USERS).find(u=>u.userId===body.id);
   if(!target || (actor.userId!==target.userId && !isStaff_(actor)))throw Error('Access denied.');
   if(isStaff_(target))throw Error('Transfer command or remove the co-commander rank first.');
   if(body.confirm!==target.displayName)throw Error('Type the exact display name to confirm.');
-  if(!body.password || hashPassword_(String(body.password),String(actor.salt))!==actor.passwordHash)
-    throw Error('Check your password.');
   const id=target.userId;
   for(const name of [SHEETS.TOKENS,SHEETS.ACHIEVEMENTS,SHEETS.DAILY,SHEETS.PARTICIPANTS,SHEETS.SCORES,SHEETS.USERS]){
     const rows=readTable_(name).filter(r=>r.userId===id).reverse();
@@ -314,10 +315,8 @@ function deleteAccount_(body) {
 }
 
 function leadership_(body) {
-  const actor=requireUser_(body.token);
+  const actor=requireRecent_(body.token);
   if(actor.role!=='commander') throw Error('Only the commander can assign leadership.');
-  if(!body.password || hashPassword_(String(body.password),String(actor.salt))!==actor.passwordHash)
-    throw Error('Check your password.');
   const users=readTable_(SHEETS.USERS);
   const target=users.find(u=>u.userId===body.id);
   if(!target || !['commander','co-commander','student'].includes(body.role) || target.userId===actor.userId)
@@ -341,5 +340,5 @@ function checkName_(value) {
   const flat=raw.replace(/[^a-z]/g,'').replace(/(.)\1+/g,'$1');
   if(/nig(er|a|uh|let)|fagot|raghead|wetback|beaner|fuck|bitch|cunt|whore|retard/.test(flat) ||
       /\b(kike|chink|spic|coon|tranny|dyke|fag)s?\b/.test(raw) ||
-      /^[=+@]/.test(value) || value.length>40) throw Error('Please choose a different name.');
+      /^[\s]*[=+@-]/.test(value) || value.length>40) throw Error('Please choose a different name.');
 }

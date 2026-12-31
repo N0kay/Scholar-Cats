@@ -481,12 +481,8 @@
       const prompt=node('label','Type “'+person.displayName+'” to confirm');
       prompt.append(check);
       form.append(prompt);
-      const pass=node('input',null,'sc-input');
-      {
-        const field=node('label',window.localReview?'Type PREVIEW to test locally':'Your account password');
-        pass.type='password';pass.autocomplete='current-password';pass.required=true;
-        field.append(pass);form.append(field);
-      }
+      const reauth=node('a','Verify your email again before this action','sc-note');
+      reauth.href='account.html?reauth=1&return=danger';form.append(reauth);
       const submit=node('button',caption,'sc-btn');
       submit.type='submit';submit.disabled=true;
       check.oninput=()=>submit.disabled=check.value!==person.displayName;
@@ -497,7 +493,7 @@
         if(check.value!==person.displayName || !confirm(warning+' Continue?'))return;
         submit.disabled=true;
         try{
-          await SC.api({...request,id:person.userId,token:SC.getToken(),confirm:check.value,password:pass.value});
+          await SC.api({...request,id:person.userId,token:SC.getToken(),confirm:check.value});
           done();
         }catch(error){msg.textContent=error.message;submit.disabled=false}
       };

@@ -100,6 +100,7 @@
 }
 .account .sc-card h2.profile-display{overflow-wrap:anywhere;line-height:1.2}
 .profile-title{font:inherit;color:var(--red);letter-spacing:inherit}
+[hidden]{display:none!important}
 .lb-display .profile-title{font:inherit}
 .sc-page .chapter-cover h1{max-width:72%}
 .sc-page .chapter-cover .kicker{max-width:70%;line-height:1.6}

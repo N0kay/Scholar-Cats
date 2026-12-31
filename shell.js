@@ -5,7 +5,10 @@
   const leaderboard = document.body.classList.contains('leaderboard');
   const account = document.body.classList.contains('account');
   let signedUser = null;
-  try { signedUser = JSON.parse(localStorage.getItem('scholarcats_auth_v1') || 'null')?.user || null; } catch {}
+  try {
+    localStorage.removeItem('scholarcats_auth_v1');
+    signedUser = JSON.parse(sessionStorage.getItem('scholarcats_auth_v1') || 'null')?.user || null;
+  } catch {}
   const links = [
     ['home', 'Home', '<path d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10"/>'],
     ['library', 'Library', '<path d="M4 4v16M9 4v16m5-15 5 15M14 4l5 16"/>'],

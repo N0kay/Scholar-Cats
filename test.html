@@ -80,21 +80,11 @@ button.small:hover{border-color:#ec334c}
 <footer class="unit-credit">Photo: Paloma Valley High School NJROTC, Menifee, California</footer>
 <script src="config.js"></script>
 <script>
-let bankReady;
-function loadBank(){
-  if(!bankReady)bankReady=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='question-bank.js';
-    script.onload=resolve;
-    script.onerror=()=>{bankReady=null;reject(Error('Question bank unavailable. Try again.'))};
-    document.head.append(script);
-  });
-  return bankReady;
-}
+function loadBank(){return Promise.resolve()}
 </script>
 <script>
 
-const KEY='scholarcats-test-v1';
+const KEY='scholarcats-test-secure-v2';
 const m=document.getElementById('m'),clock=document.getElementById('clock');
 let S=null,H=null,T=null,timer=null,cover=null,tab='board',lastBoard=[],lastCounts={joined:0,finished:0};
 let phase='waiting',base=2700,run=false,at=Date.now(),lim=2700;
@@ -129,13 +119,9 @@ function emphasize(list){
  const take=Math.min(15,preferred.length);
  return preferred.slice(0,take).concat(rest,preferred.slice(take));
 }
-function buildBase(seed){
- const r=rng(seed+8307);
- return emphasize(mix(B,r)).slice(0,Math.max(50,QN())).map(e=>({q:e[0],s:'',o:[e[1],...wrong(e,3,r)],c:e[1]}))
-}
-function build(seed){return buildBase(seed)}
+function build(seed){return S.bundle || []}
 function carryIds(){return []}
-function order(st){const r=rng(S.seed*31+st+S.run*977);const ids=st==FIN()?[...Array(QN()).keys()]:[...Array(10).keys()].map(i=>(st/2|0)*10+i).concat(st%2?carryIds().filter((x,k)=>k%(FIN()/2)==(st/2|0)):[]);
+function order(st){const r=rng(S.seed*31+st+(st===FIN()?0:S.run)*977);const ids=st==FIN()?[...Array(QN()).keys()]:[...Array(10).keys()].map(i=>(st/2|0)*10+i).concat(st%2?carryIds().filter((x,k)=>k%(FIN()/2)==(st/2|0)):[]);
  let o=mix(ids,r);if(st<FIN()&&st%2&&o.join()==order(st-1).ids.join())o.reverse();return{ids:o,r}}
 function save(){try{sessionStorage.setItem(KEY,JSON.stringify(H||S))}catch(e){}}
 function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
@@ -189,10 +175,8 @@ function hostSetup(){
      .catch(e=>put([el('p',e.message),btn('Back',home)],true));
    return;
  }
- const p=field('Host passcode');p.type='password';const w=el('p');
- const go=btn('Create session',async()=>{go.disabled=true;w.textContent='Creating session…';
-  try{const j=await api({action:'create',passcode:p.value,mode:'test'});H={host:true,code:j.code,key:j.key,mode:'test'};save();hostView()}catch(e){w.textContent=e.message;go.disabled=false}});
- put([el('h2','Host session'),p,go,btn('Back',home),w],true)}
+ put([el('h2','Host session'),el('p','Sign in as a Commander or Co-Commander to host.'),
+   btn('Account',()=>location.href='account.html'),btn('Back',home)],true)}
 
 function joinView(){loadBank().catch(()=>{});const c=field('Session number'),n=field('Your name'),w=el('p');
  const u=window.SC&&SC.getUser();if(u){n.value=u.displayName;n.hidden=true;n.disabled=true}
@@ -200,18 +184,19 @@ function joinView(){loadBank().catch(()=>{});const c=field('Session number'),n=f
  hint.style.cssText='font-size:14px;opacity:.8;margin:4px 0 12px';
  const go=btn('Join',async()=>{if(!c.value.trim()||(!u&&!n.value.trim())){w.textContent='Enter the session number and your name.';return}go.disabled=true;w.textContent='Joining…';
   try{await loadBank();const code=c.value.trim().toUpperCase(),authToken=window.SC?SC.getToken():'',j=await api({action:'join',code,mode:'test',...(u?{}:{name:n.value}),authToken});
-   S={linked:!!u,focus:j.focus||[],seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:j.name||n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,corrections:{},rec:{}};
+   S={linked:!!u,bundle:j.bundle,focus:j.focus||[],seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:j.name||n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,corrections:{},rec:{}};
    setClock(j.remaining,j.status,j.minutes);save();enter()}
   catch(e){w.textContent=e.message;go.disabled=false}});
  put([el('h2','Join session'),c,...(u?[]:[n]),hint,go,btn('Back',home),w],true)}
 
 async function pollStudent(sync){const revision=sync.revision,me=S,wasEnded=S.ended,done=S.st==DONE();
- const send=(done||S.ended)&&!S.sent;
+ const send=done&&!S.sent;
  const progress=S.ended?'Time up':done?'Finished':S.st==FIN()?'Test':'Section '+((S.st/2|0)+1)+(S.st%2?' recall':' study');
  let score,answers,recall,wrong;
- if(send){answers=T.slice(0,QN()).map((q,i)=>[q.q,S.ans[i]||'',q.c,S.ans[i]==q.c?'Yes':'No']);score=answers.filter(a=>a[3]=='Yes').length;recall=0;wrong=[];order(FIN()).ids.forEach((id,k)=>{if(S.ans[id]!=T[id].c)wrong.push(k+1)})}
- try{const j=await api({action:'ping',code:me.code,id:me.id,clockOnly:!send&&sync.lastProgress===progress,progress,score,answers,recall,wrong:wrong&&wrong.join(',')});
+ if(send){answers=T.slice(0,QN()).map((q,i)=>S.ans[i]||'');score=0;}
+ try{const j=await api({action:'ping',code:me.code,id:me.id,clockOnly:!send&&sync.lastProgress===progress,progress,score,answers,recall,bundleSize:me.qn,bundleReady:!!me.bundle?.length,wrong:wrong&&wrong.join(',')});
   if(S!==me||sync!==studentSync)return;
+  if(j.bundle){S.bundle=j.bundle;T=build(S.seed);if(S.intro&&!S.sent)renderStage()}
   if(j.questions && S.qn!==j.questions && !S.sent && !Object.keys(S.ans).length){
    if(S.qn!==j.questions||!T){S.qn=j.questions;T=build(S.seed)};if(S.intro)renderStage();
   }
@@ -219,13 +204,13 @@ async function pollStudent(sync){const revision=sync.revision,me=S,wasEnded=S.en
   if(revision===sync.revision&&typeof j.name==='string')S.name=j.name;
   S.status=j.status;S.minutes=j.minutes;setClock(j.remaining,j.status,j.minutes);
   sync.lastProgress=progress;
-  if(j.saved&&send)S.sent=true;
+  if(j.saved&&send)S.sent=true; S.serverScore=j.myScore; if(j.review){S.bundle=j.review;T=build(S.seed);}
   if(j.status=='stopped'&&!S.ended){S.ended=true;S.reason=j.remaining===0?'time':'host'}
   save();
   if(j.board?.length)lastBoard=j.board;lastCounts={joined:j.joined,finished:j.finished};
   const w=document.getElementById('wait');if(w)w.textContent='Waiting for others · '+j.finished+' / '+j.joined+' finished';
   const x=document.getElementById('sent');if(x)x.textContent=S.sent?'Score sent to your host.':'Sending your score… keep this page open.';
-  if(S.ended&&!wasEnded){show();return true}
+  if(j.review || (j.saved&&send) || (S.ended&&!wasEnded)){show();return true}
   if((S.st>=DONE()||S.ended)&&tab=='board')drawTab();
   gate();
   return true;
@@ -253,7 +238,7 @@ function renderStage(){const st=S.st,FI=FIN(),study=st<FI&&st%2==0,{ids,r}=order
 // Results: centered hero, then tabs: Leader board / Result & Review
 function results(){unblock();
  const N=QN(),done=S.st==DONE(),reached=S.st>=FIN();
- const total=T.slice(0,N).filter((q,i)=>S.ans[i]==q.c).length;
+ const total=S.serverScore ?? 'Pending';
  const hero=el('section',null,'hero');
  if(done){hero.append(el('h1','Finished','big'),el('p','Waiting for others · '+lastCounts.finished+' / '+lastCounts.joined+' finished','mid'));hero.lastChild.id='wait';hero.append(el('p','Your score: '+total+' / '+N,'small'))}
  else{hero.append(el('h1','Session ended','big'));
@@ -266,7 +251,7 @@ function results(){unblock();
  put([hero,tabs,rc,btn('Leave session',leave)]);
  drawTab();
  sent.textContent=S.sent?'Score sent to your host.':'Sending your score… keep this page open.'}
-function drawTab(){const rc=document.getElementById('rc');if(!rc)return;rc.replaceChildren(tab=='board'?leaderboardEl():reviewEl())}
+function drawTab(){const rc=document.getElementById('rc');if(!rc)return;rc.replaceChildren(tab=='board'?leaderboardEl():T.some(q=>q.c===undefined)?el('p','Review opens when the session ends.'):reviewEl())}
 // Tiebreakers: same score, then whoever's first wrong answer came earlier ranks lower;
 // if those match too, the higher recall-section accuracy ranks higher.
 function parseWrong(s){return String(s||'').split(',').filter(x=>x!=='').map(Number)}

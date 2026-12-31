@@ -80,21 +80,11 @@ button.small:hover{border-color:#ec334c}
 <footer class="unit-credit">Photo: Paloma Valley High School NJROTC, Menifee, California</footer>
 <script src="config.js"></script>
 <script>
-let bankReady;
-function loadBank(){
-  if(!bankReady)bankReady=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='question-bank.js';
-    script.onload=resolve;
-    script.onerror=()=>{bankReady=null;reject(Error('Question bank unavailable. Try again.'))};
-    document.head.append(script);
-  });
-  return bankReady;
-}
+function loadBank(){return Promise.resolve()}
 </script>
 <script>
 
-const KEY='scholarcats3';
+const KEY='scholarcats-secure-v2';
 const m=document.getElementById('m'),clock=document.getElementById('clock');
 let S=null,H=null,T=null,timer=null,cover=null,tab='board',lastBoard=[],lastCounts={joined:0,finished:0};
 let phase='waiting',base=2700,run=false,at=Date.now(),lim=2700;
@@ -129,19 +119,9 @@ function emphasize(list){
  const take=Math.min(15,preferred.length);
  return preferred.slice(0,take).concat(rest,preferred.slice(take));
 }
-function buildBase(seed){const r=rng(seed);
- const F=B.filter(x=>!/(of the above|all answers|all (three|of these))/i.test(x[1])),per=Math.floor(F.length/50);
- const pool=mix(F,rng(1000+Math.floor(seed/per)));
- const pick=S?.focus?.length?emphasize(mix(pool,rng(seed+29))).slice(0,50):pool.slice(seed%per*50,seed%per*50+50);
- const tf=mix(pick.map((_,i)=>i%10<3),r);
- return pick.map((e,i)=>{if(tf[i]){const yes=r()<.5,sh=yes?e[1]:wrong(e,1,r)[0];return{q:'True or False: '+e[0],s:'Proposed answer: '+sh,o:['True','False'],c:yes?'True':'False',fix:yes?'':e[1]}}
-  return{q:e[0],s:'',o:[e[1],...wrong(e,3,r)],c:e[1]}})}
-// Recall gets 3 to 7 questions carried over from the previous session (the set before this one)
-function build(seed){const base=buildBase(seed);if(!(seed>0))return base;
- const prev=buildBase(seed-1).slice(0,50),c=3+(seed*7)%5;
- return base.concat(mix(prev,rng(seed*13+5)).slice(0,c))}
+function build(seed){return S.bundle || []}
 function carryIds(){return T?[...Array(Math.max(0,T.length-50)).keys()].map(k=>50+k):[]}
-function order(st){const r=rng(S.seed*31+st+S.run*977);const ids=st==FIN()?[...Array(QN()).keys()]:[...Array(10).keys()].map(i=>(st/2|0)*10+i).concat(st%2?carryIds().filter((x,k)=>k%(FIN()/2)==(st/2|0)):[]);
+function order(st){const r=rng(S.seed*31+st+(st===FIN()?0:S.run)*977);const ids=st==FIN()?[...Array(QN()).keys()]:[...Array(10).keys()].map(i=>(st/2|0)*10+i).concat(st%2?carryIds().filter((x,k)=>k%(FIN()/2)==(st/2|0)):[]);
  let o=mix(ids,r);if(st<FIN()&&st%2&&o.join()==order(st-1).ids.join())o.reverse();return{ids:o,r}}
 function save(){try{sessionStorage.setItem(KEY,JSON.stringify(H||S))}catch(e){}}
 function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
@@ -195,10 +175,8 @@ function hostSetup(){
      .catch(e=>put([el('p',e.message),btn('Back',home)],true));
    return;
  }
- const p=field('Host passcode');p.type='password';const w=el('p');
- const go=btn('Create session',async()=>{go.disabled=true;w.textContent='Creating session…';
-  try{const j=await api({action:'create',passcode:p.value,mode:'highlighter'});H={host:true,code:j.code,key:j.key,mode:'highlighter'};save();hostView()}catch(e){w.textContent=e.message;go.disabled=false}});
- put([el('h2','Host session'),p,go,btn('Back',home),w],true)}
+ put([el('h2','Host session'),el('p','Sign in as a Commander or Co-Commander to host.'),
+   btn('Account',()=>location.href='account.html'),btn('Back',home)],true)}
 
 function joinView(){loadBank().catch(()=>{});const c=field('Session number'),n=field('Your name'),w=el('p');
  const u=window.SC&&SC.getUser();if(u){n.value=u.displayName;n.hidden=true;n.disabled=true}
@@ -206,23 +184,23 @@ function joinView(){loadBank().catch(()=>{});const c=field('Session number'),n=f
  hint.style.cssText='font-size:14px;opacity:.8;margin:4px 0 12px';
  const go=btn('Join',async()=>{if(!c.value.trim()||(!u&&!n.value.trim())){w.textContent='Enter the session number and your name.';return}go.disabled=true;w.textContent='Joining…';
   try{await loadBank();const code=c.value.trim().toUpperCase(),authToken=window.SC?SC.getToken():'',j=await api({action:'join',code,mode:'highlighter',...(u?{}:{name:n.value}),authToken});
-   S={linked:!!u,focus:j.focus||[],seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:j.name||n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,corrections:{},rec:{}};
+   S={linked:!!u,bundle:j.bundle,focus:j.focus||[],seed:j.set,qn:j.questions,st:0,ans:{},run:0,code,name:j.name||n.value.trim(),id:j.id,status:j.status,sent:false,ended:false,intro:false,corrections:{},rec:{}};
    setClock(j.remaining,j.status,j.minutes);save();enter()}
   catch(e){w.textContent=e.message;go.disabled=false}});
  put([el('h2','Join session'),c,...(u?[]:[n]),hint,go,btn('Back',home),w],true)}
 
 async function pollStudent(sync){const revision=sync.revision,me=S,wasEnded=S.ended,done=S.st==DONE();
- const send=(done||S.ended)&&!S.sent;
+ const send=done&&!S.sent;
  const progress=S.ended?'Time up':done?'Finished':S.st==FIN()?'Final test':'Section '+((S.st/2|0)+1)+(S.st%2?' recall':' study');
  let score,answers,recall,wrong;
- if(send){answers=T.slice(0,QN()).map((q,i)=>[q.q,S.ans[i]||'',q.c,S.ans[i]==q.c?'Yes':'No']);score=answers.filter(a=>a[3]=='Yes').length;const rids=[...Array(QN()).keys()].concat(carryIds());recall=Math.round(100*rids.filter(i=>((S.rec||{})[i]==T[i].c)).length/rids.length);wrong=[];order(FIN()).ids.forEach((id,k)=>{if(S.ans[id]!=T[id].c)wrong.push(k+1)})}
- try{const j=await api({action:'ping',code:me.code,id:me.id,clockOnly:!send&&sync.lastProgress===progress,progress,score,answers,recall,wrong:wrong&&wrong.join(',')});
+ if(send){answers=T.slice(0,QN()).map((q,i)=>S.ans[i]||'');score=0;}
+ try{const j=await api({action:'ping',code:me.code,id:me.id,clockOnly:!send&&sync.lastProgress===progress,progress,score,answers,recall,bundleSize:me.qn,bundleReady:!!me.bundle?.length,wrong:wrong&&wrong.join(',')});
   if(S!==me||sync!==studentSync)return;
   if(j.liveNames && j.status!=='stopped')studentLink(sync,j.nameAnswer);
   if(revision===sync.revision&&typeof j.name==='string')S.name=j.name;
   S.status=j.status;S.minutes=j.minutes;setClock(j.remaining,j.status,j.minutes);
   sync.lastProgress=progress;
-  if(j.saved&&send)S.sent=true;
+  if(j.saved&&send)S.sent=true; S.serverScore=j.myScore; if(j.review){S.bundle=j.review;T=build(S.seed);}
   if(j.status=='stopped'&&!S.ended){S.ended=true;S.reason=j.remaining===0?'time':'host'}
   save();
   if(j.board?.length)lastBoard=j.board;lastCounts={joined:j.joined,finished:j.finished};

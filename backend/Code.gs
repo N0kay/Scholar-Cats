@@ -63,21 +63,13 @@ const ACHIEVEMENT_DEFS = {
   },
 };
 
-const DEFAULT_PASSCODE = 'CHANGE_ME_IN_SCRIPT_PROPERTIES';
-const TOKEN_TTL_DAYS = 30;
-const HASH_ROUNDS = 250;
+const TOKEN_TTL_HOURS = 8;
 const MAX_AVATAR_LEN = 45000;
 const PACIFIC_TZ = 'America/Los_Angeles';
 
 // Fallback questions if a separate DailyBank sheet is not populated.
 // Host can populate a sheet named 'DailyBank' with columns: question | answer | category | opt1 | opt2 | opt3
-const FALLBACK_DAILY = [
-  ['What does NJROTC stand for?', 'Naval Junior Reserve Officers Training Corps', 'Program', 'National Junior Reserve Officer Training Center', 'Naval Joint Reserve Officer Training Corps', 'Navy Junior Reserve Operations Training Corps'],
-  ['Who is the Commander in Chief of the U.S. Armed Forces?', 'The President of the United States', 'Government', 'The Secretary of Defense', 'The Chairman of the Joint Chiefs of Staff', 'The Vice President'],
-  ['What are the three core values of the U.S. Navy?', 'Honor, Courage, and Commitment', 'Leadership', 'Duty, Honor, and Country', 'Integrity, Service, and Excellence', 'Respect, Loyalty, and Discipline'],
-  ['What is the highest enlisted rank in the U.S. Navy?', 'Master Chief Petty Officer of the Navy', 'Ranks', 'Fleet Master Chief', 'Senior Chief Petty Officer', 'Command Master Chief'],
-  ['Which direction does the eagle face on a U.S. Navy officer cap device?', 'To the wearer’s right', 'Uniforms', 'To the wearer’s left', 'Straight ahead', 'Alternates by rank'],
-];
+
 
 // ---------------- HTTP ENTRY ----------------
 
@@ -97,8 +89,8 @@ function doPost(e) {
       portal: portal_, leadership: leadership_, profile: profile_,
       progress: progress_, danger: danger_, deleteAccount: deleteAccount_,
       // Accounts
-      register: handleRegister_,
-      login: handleLogin_,
+      'email.challenge': emailChallenge_,
+      'email.verify': emailVerify_,
       logout: handleLogout_,
       me: handleMe_,
       updateProfile: handleUpdateProfile_,
@@ -107,7 +99,6 @@ function doPost(e) {
       // Leaderboard & Scoring
       leaderboard: handleLeaderboard_,
       finalizeSession: handleFinalizeSession_,
-      awardManual: handleAwardManual_,
 
       // Live sessions (Highlighters & Test)
       create: handleCreateSession_,
@@ -130,7 +121,7 @@ function doPost(e) {
     if(['register','updateProfile','rename'].includes(action)) {
       [body.firstName,body.lastName,body.displayName,body.name].filter(Boolean).forEach(checkName_);
     }
-    if (['listUsers','awardManual'].includes(action) && !isStaff_(requireUser_(body.authToken||body.token)))
+    if (action==='listUsers' && !isStaff_(requireUser_(body.authToken||body.token)))
       throw Error('Command access required.');
     const fn = handlers[action];
     if (!Object.prototype.hasOwnProperty.call(handlers,action)) return json_({ ok: false, error: 'Unknown action: ' + action });
@@ -154,7 +145,7 @@ function setupSheets() {
   const ss = getSpreadsheet_();
   ensureSheet_(ss, SHEETS.USERS, [
     'userId', 'email', 'passwordHash', 'salt', 'firstName', 'lastName',
-    'displayName', 'avatar', 'role', 'createdAt', 'title',
+      'displayName', 'avatar', 'role', 'createdAt', 'title', 'emailVerifiedAt',
   ]);
   ensureSheet_(ss, SHEETS.TOKENS, [
     'tokenHash', 'userId', 'expiresAt', 'createdAt',
@@ -256,23 +247,14 @@ function updateRow_(sheetName, rowIndex, patch) {
 }
 
 function cell_(v) {
-  if (typeof v === 'string' && /^[=+@]/.test(v)) return "'" + v;
+  if (typeof v === 'string' && /^[\s]*[=+@-]/.test(v)) return "'" + v;
   return v === undefined ? '' : v;
 }
 
-function getHostPasscode_() {
-  return PropertiesService.getScriptProperties().getProperty('HOST_PASSCODE') || DEFAULT_PASSCODE;
-}
-
-function assertHostPasscode_(passcode) {
-  if (getHostPasscode_() === DEFAULT_PASSCODE || String(passcode || '') !== getHostPasscode_()) throw new Error('Invalid host passcode.');
-}
-
 function assertHostAccess_(body) {
-  if (body.passcode && !body.code) { assertHostPasscode_(body.passcode); return null; }
   const s = findSession_(body.code);
   if (!s || s.key !== body.key) throw new Error('Invalid host session.');
-  if(String(s.key).startsWith('staff:') && !isStaff_(requireUser_(body.authToken))) throw Error('Command access required.');
+  if(!String(s.key).startsWith('staff:') || !isStaff_(requireUser_(body.authToken))) throw Error('Command access required.');
   return s;
 }
 
@@ -281,16 +263,10 @@ function sha256Hex_(input) {
   return bytes.map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
 }
 
-function hashPassword_(password, salt) {
-  let h = salt + ':' + password;
-  for (let i = 0; i < HASH_ROUNDS; i++) h = sha256Hex_(h + ':' + salt);
-  return h;
-}
-
 function issueToken_(userId) {
-  const raw = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  const raw = 'v2_'+(Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   const now = new Date();
-  const expires = new Date(now.getTime() + TOKEN_TTL_DAYS * 86400000);
+  const expires = new Date(now.getTime() + TOKEN_TTL_HOURS * 3600000);
   appendObj_(SHEETS.TOKENS, {
     tokenHash: sha256Hex_(raw),
     userId,
@@ -301,12 +277,13 @@ function issueToken_(userId) {
 }
 
 function getUserByToken_(token) {
-  if (!token) return null;
+  if (!String(token||'').startsWith('v2_')) return null;
   const hash = sha256Hex_(String(token));
   const now = Date.now();
   const rec = readTable_(SHEETS.TOKENS).find(t => t.tokenHash === hash);
   if (!rec || !(new Date(rec.expiresAt).getTime()>now)) return null;
-  return readTable_(SHEETS.USERS).find(u => u.userId === rec.userId) || null;
+  const user=readTable_(SHEETS.USERS).find(u => u.userId === rec.userId);
+  return user && user.emailVerifiedAt ? {...user,_authAt:rec.createdAt} : null;
 }
 
 function requireUser_(token) {
@@ -471,63 +448,6 @@ function recordScoreEvent_(opts) {
 
 // ---------------- ACCOUNT HANDLERS ----------------
 
-function handleRegister_(body) {
-  const email = String(body.email || '').trim().toLowerCase();
-  const password = String(body.password || '');
-  const firstName = String(body.firstName || '').trim();
-  const lastName = String(body.lastName || '').trim();
-  const displayName = String(body.displayName || '').trim() || (firstName + (lastName ? ' ' + lastName[0] + '.' : '')).trim();
-  const avatar = sanitizeAvatar_(body.avatar || 'preset:cat-crimson');
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
-  if (password.length < 6) throw new Error('Password must be at least 6 characters.');
-  if (!firstName || !lastName) throw new Error('Enter your first and last name.');
-  if (displayName.length > 32) throw new Error('Display name must be 32 characters or fewer.');
-
-  [firstName,lastName,displayName].forEach(checkName_);
-  const users = readTable_(SHEETS.USERS);
-  if (users.some(u => String(u.email || '').toLowerCase() === email)) {
-    throw new Error('An account with that email already exists.');
-  }
-
-  const userId = 'u_' + Utilities.getUuid().slice(0, 12);
-  const salt = Utilities.getUuid();
-  const user = {
-    userId,
-    email,
-    passwordHash: hashPassword_(password, salt),
-    salt,
-    firstName,
-    lastName,
-    displayName,
-    avatar,
-    role: 'student',
-    createdAt: new Date().toISOString(),
-  };
-  appendObj_(SHEETS.USERS, user);
-  const token = issueToken_(userId);
-  return { ok:true, token, user:member_(user), achievements:[], summary:buildUserSummary_(userId) };
-}
-
-function handleLogin_(body) {
-  const email = String(body.email || '').trim().toLowerCase();
-  const password = String(body.password || '');
-  if (!email || !password) throw new Error('Enter your email and password.');
-  const user = readTable_(SHEETS.USERS).find(u => String(u.email || '').toLowerCase() === email);
-  if (!user) throw new Error('Invalid email or password.');
-  if (hashPassword_(password, String(user.salt || '')) !== String(user.passwordHash || '')) {
-    throw new Error('Invalid email or password.');
-  }
-  const token = issueToken_(user.userId);
-  return {
-    ok: true,
-    token,
-    user: member_(user),
-    achievements: honors_(user).achievements,
-    summary: buildUserSummary_(user.userId),
-  };
-}
-
 function handleLogout_(body) {
   const token = String(body.token || '');
   if (token) {
@@ -586,39 +506,6 @@ function handleUpdateProfile_(body) {
 
 function handleListUsers_(body) {
   return {ok:true,users:readTable_(SHEETS.USERS).map(u=>publicUser_(u,false))};
-}
-
-function handleAwardManual_(body) {
-  const userId = String(body.userId || '');
-  const user = readTable_(SHEETS.USERS).find(u => u.userId === userId);
-  if (!user) throw new Error('Student account not found.');
-
-  const source = String(body.source || '').toLowerCase();
-  if (!['highlighter', 'test', 'quickhits'].includes(source)) {
-    throw new Error('Source must be highlighter, test, or quickhits.');
-  }
-  const total = Number(body.total || (source === 'quickhits' ? 5 : 50));
-  const correct = Number(body.correct || 0);
-  if(!Number.isInteger(correct)||!Number.isInteger(total)||total<1||correct<0||correct>total) throw Error('Invalid result.');
-  const top3 = Boolean(body.top3);
-  const wroteCorrection = body.wroteCorrection !== false;
-  let points = 0;
-  if (source === 'highlighter') points = scoreHighlighter_(correct, total, top3).points;
-  else if (source === 'test') points = scoreTest_(correct, total, top3).points;
-  else points = scoreQuickHits_(correct, total, wroteCorrection).points;
-
-  const { event } = recordScoreEvent_({
-    userId,
-    source,
-    sessionCode: body.sessionCode || '',
-    correct,
-    total,
-    top3,
-    wroteCorrection,
-    points,
-    note: String(body.note || ('Manual ' + source + ' award')),
-  });
-  return { ok: true, points, event, user: publicUser_(user, false) };
 }
 
 function handleFinalizeSession_(body) {
@@ -682,20 +569,17 @@ function remainingSeconds_(s) {
 
 function randomCode_() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let out = '';
-  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+  const hex=Utilities.getUuid().replace(/-/g,'');
+  return Array.from({length:6},(_,i)=>chars[parseInt(hex.slice(i*2,i*2+2),16)%chars.length]).join('');
 }
 
 function handleCreateSession_(body) {
-  if(body.authToken && !body.passcode) {
-    if(!isStaff_(requireUser_(body.authToken))) throw Error('Host access required.');
-  } else assertHostPasscode_(body.passcode);
+  if(!isStaff_(requireUser_(body.authToken))) throw Error('Host access required.');
   const mode = String(body.mode || 'highlighter').toLowerCase() === 'test' ? 'test' : 'highlighter';
   let code = randomCode_();
   while(findSession_(code)) code = randomCode_();
-  const key = body.authToken && !body.passcode ? 'staff:'+Utilities.getUuid() : Utilities.getUuid();
-  const set = Math.floor(Math.random() * 100000);
+  const key = 'staff:'+Utilities.getUuid();
+  const set = parseInt(Utilities.getUuid().slice(0,8),16);
   appendObj_(SHEETS.SESSIONS, {
     code, key, set, focus: JSON.stringify(focus_()),
     status: 'waiting',
@@ -711,8 +595,15 @@ function handleCreateSession_(body) {
 }
 
 function handleJoinSession_(body) {
+  const props=PropertiesService.getScriptProperties(), now=Date.now();
+  let rate=JSON.parse(props.getProperty('JOIN_FAILURE_RATE')||'{}');
+  if(!rate.start || now-rate.start>=60000)rate={start:now,count:0};
+  if(rate.count>=60)throw Error('Too many attempts. Try again shortly.');
   const s = findSession_(body.code);
-  if (!s) throw new Error('Session not found.');
+  if (!s) {
+    rate.count++;props.setProperty('JOIN_FAILURE_RATE',JSON.stringify(rate));
+    throw new Error('Session not found.');
+  }
   if (s.status === 'stopped' || s.awarded==='Yes' || (s.status==='running' && remainingSeconds_(s)<=0))
     throw new Error('This session has ended.');
   const user = body.authToken || body.token ? requireUser_(body.authToken || body.token) : null;
@@ -721,7 +612,7 @@ function handleJoinSession_(body) {
   checkName_(name);
   if (user && readTable_(SHEETS.PARTICIPANTS).some(p=>p.code===s.code && p.userId===user.userId)) throw Error('Already joined this session.');
   if (!name) throw new Error('Enter your name.');
-  const id = 'p_' + Utilities.getUuid().slice(0, 12);
+  const id = 'p_' + Utilities.getUuid();
   appendObj_(SHEETS.PARTICIPANTS, {
     code: s.code,
     id,
@@ -738,7 +629,8 @@ function handleJoinSession_(body) {
   return {
     ok: true,
     id, name,
-    set: Number(s.set), focus: JSON.parse(s.focus || '[]'),
+    bundle:s.status==='running'?clientBundle_(s,s.mode!=='test'):[],
+    set: displaySeed_(s), focus: JSON.parse(s.focus || '[]'),
     questions: Number(s.questions || 50),
     minutes: Number(s.minutes || 45),
     mode: String(s.mode || 'highlighter'),
@@ -760,16 +652,9 @@ function handlePing_(body) {
   if (body.score !== undefined && body.score !== null && body.score !== '') {
     if (me.score!=='') saved=true;
     else {
-      if (s.status==='waiting'||s.awarded==='Yes') throw Error('This session is not accepting scores.');
-      if (!Array.isArray(body.answers) || body.answers.length!==Number(s.questions)) throw Error('Incomplete results.');
-      if(!body.answers.every(a=>Array.isArray(a)&&typeof a[0]==='string'&&typeof a[1]==='string'&&typeof a[2]==='string'&&a[2]))throw Error('Invalid answer.');
-      patch.score = body.answers.filter(a=>a[1]===a[2]).length;
-      patch.answers = body.answers ? JSON.stringify(body.answers.map(a=>[a[0],a[1]===a[2]])) : me.answers;
-      if (body.recall !== undefined) patch.recall = Math.round(Math.max(0,Math.min(100,Number(body.recall)||0)));
-      const wrong=String(body.wrong||'').split(',').filter(Boolean).map(Number);
-      if(wrong.length!==body.answers.length-patch.score || wrong.some((k,i)=>!Number.isInteger(k)||k<1||k>body.answers.length||i&&k<=wrong[i-1]))
-        throw Error('Invalid answer order.');
-      patch.wrong=wrong.join(',');
+      if (s.awarded==='Yes') throw Error('This session is not accepting scores.');
+      const graded=gradeSession_(s,body.answers);
+      Object.assign(patch,graded,{recall:0});
       saved = true;
     }
   }
@@ -785,6 +670,10 @@ function handlePing_(body) {
   return {
     ok: true,
     status,
+    ...(status==='running' && (body.bundleReady!==true || Number(body.bundleSize)!==Number(s.questions))
+      ?{bundle:clientBundle_(s,s.mode!=='test')}:{}),
+    ...(me.score!==''?{myScore:Number(me.score)}:{}),
+    ...(s.mode==='test' && me.score!=='' && status==='stopped'?{review:clientBundle_(s,true)}:{}),
     name: String(me.name),
     questions: Number(s.questions || 50),
     minutes: Number(s.minutes || 45),
@@ -895,7 +784,7 @@ function dailyQuestionsForDate_(dateStr) {
   if (sh && sh.getLastRow() >= 2) {
     bank = sh.getDataRange().getValues().slice(1).filter(r => r[0] && r[1]);
   }
-  if (bank.length < 5) bank = FALLBACK_DAILY;
+  if (bank.length < 5) { if(typeof SECURE_DAILY_BANK==='undefined')throw Error('Private daily bank is not configured.'); bank=SECURE_DAILY_BANK; }
   const seed = Number(dateStr.replace(/-/g, '')) || 1;
   const focus = focus_();
   bank = bank.slice().sort((a,b)=>Number(focus.includes(topic_(b[0])))-Number(focus.includes(topic_(a[0]))));
@@ -905,7 +794,7 @@ function dailyQuestionsForDate_(dateStr) {
     const opts = [String(row[1]), String(row[3] || 'Option B'), String(row[4] || 'Option C'), String(row[5] || 'Option D')];
     // Deterministic shuffle
     for (let j = opts.length - 1; j > 0; j--) {
-      const k = (seed + i * 13 + j * 5) % (j + 1);
+      const k = Math.floor(parseInt(Utilities.getUuid().slice(0,8),16)/4294967296*(j+1));
       const tmp = opts[j]; opts[j] = opts[k]; opts[k] = tmp;
     }
     picked.push({ q: String(row[0]), o: opts, c: String(row[1]) });

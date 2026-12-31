@@ -37,7 +37,7 @@
 
   function getAuth() {
     try {
-      const raw = localStorage.getItem(AUTH_KEY);
+      const raw = sessionStorage.getItem(AUTH_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (_) {
       return null;
@@ -46,8 +46,9 @@
 
   function setAuth(data) {
     try {
-      if (data) localStorage.setItem(AUTH_KEY, JSON.stringify(data));
-      else localStorage.removeItem(AUTH_KEY);
+      if (data) sessionStorage.setItem(AUTH_KEY, JSON.stringify(data));
+      else sessionStorage.removeItem(AUTH_KEY);
+      localStorage.removeItem(AUTH_KEY);
     } catch (_) {}
   }
 
