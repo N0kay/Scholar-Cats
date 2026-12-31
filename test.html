@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Test | Scholar Cats</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Test | Scholar Cats</title>
+<link rel="icon" href="assets/cat.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 *{box-sizing:border-box}
@@ -41,7 +42,7 @@ label,.o{display:block;border:1px solid #46333e;padding:10px 12px;margin:8px 0;b
 label:has(:checked){border-color:#ec334c;background:#3e1925}
 .ok{background:#3e1925;border-color:#ec334c;color:#ff8a9a;font-weight:700}
 input[type=radio]{accent-color:#ec334c}
-button{background:#ec334c;color:#fff;border:0;padding:12px 24px;font:600 16px Bahnschrift,Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;cursor:pointer;margin:0 8px 8px 0}
+button{background:#bb1d3b;color:#fff;border:0;padding:12px 24px;font:600 16px Bahnschrift,Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;cursor:pointer;margin:0 8px 8px 0}
 button:disabled{opacity:.5}
 td,th{text-align:left;padding:8px;border-bottom:1px solid #46333e}
 table{width:100%;border-collapse:collapse}
@@ -126,7 +127,7 @@ function order(st){const r=rng(S.seed*31+st+(st===FIN()?0:S.run)*977);const ids=
 function save(){try{sessionStorage.setItem(KEY,JSON.stringify(H||S))}catch(e){}}
 function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
 const inputStyle='display:block;width:min(100%,340px);margin:0 auto 12px;font:inherit;padding:10px;background:#0d0b0f;color:#fff4e0;border:1px solid #662332;text-align:center';
-function field(ph){const i=el('input');i.placeholder=ph;i.maxLength=40;i.style.cssText=inputStyle;return i}
+function field(ph){const i=el('input');i.placeholder=ph;i.setAttribute('aria-label',ph);i.maxLength=40;i.style.cssText=inputStyle;return i}
 function btn(t,f){const b=el('button',t);b.onclick=f;return b}
 async function api(d){d.authToken=SC.getToken();const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(d)});const j=await r.json();if(!j.ok)throw new Error(j.error);return j}
 function put(nodes,home){document.body.classList.toggle('home',!!home);m.replaceChildren(...nodes);scrollTo(0,0)}

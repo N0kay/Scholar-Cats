@@ -37,7 +37,16 @@
     return '<a href="' + target + '" data-page="' + id + '">' + icon(shape) + label + '</a>';
   }).join('');
   nav.innerHTML = '<div class="wrap">' + logo + '<div class="tabs-site">' + tabs + '</div><button type="button" aria-label="Switch to light theme"></button></div>';
+  const skip = document.createElement('a');
+  skip.className = 'skip-link';
+  skip.href = '#main-content';
+  skip.textContent = 'Skip to main content';
   document.body.prepend(nav);
+  document.body.prepend(skip);
+  addEventListener('DOMContentLoaded', () => {
+    const main = document.querySelector('main');
+    if (main && !main.id) main.id = 'main-content';
+  });
   function active() {
     const id = account ? 'account' : leaderboard ? 'leaderboard' : testing ? 'test' : quick ? 'quick-hits' : highlighters ? 'highlighters' : location.hash.split('/')[0].slice(1);
     const page = links.some(link => link[0] === id) ? id : 'home';

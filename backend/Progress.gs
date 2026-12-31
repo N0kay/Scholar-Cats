@@ -132,6 +132,13 @@ function profile_(body) {
     results:allowed?results:[]};
 }
 
+function siteContact_() {
+  const commander=readTable_(SHEETS.USERS).find(u=>u.role==='commander');
+  if(!commander) return {ok:true,name:'Sabino Meza',email:'',role:'commander'};
+  const full=[commander.firstName,commander.lastName].filter(Boolean).join(' ').trim();
+  return {ok:true,name:full||commander.displayName||'Sabino Meza',email:String(commander.email||'').trim(),role:'commander'};
+}
+
 function topic_(question) {
   const q=String(question).toLowerCase();
   const topics=[

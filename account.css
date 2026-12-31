@@ -20,13 +20,13 @@
 
 /* Controls */
 .sc-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-.sc-btn{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);padding:11px 20px;font:600 13px/1 var(--label);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer;border-radius:2px;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
+.sc-btn{background:var(--action);color:var(--accent-ink);border:1px solid var(--action);padding:11px 20px;font:600 13px/1 var(--label);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer;border-radius:2px;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
 .sc-btn:hover{background:var(--accent-h);border-color:var(--accent-h)}
 .sc-btn:disabled{opacity:.5;cursor:not-allowed}
 .sc-btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}
 .sc-btn.ghost:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
 .sc-btn.small{padding:9px 14px;font-size:12px}
-.sc-btn.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sc-btn.active{background:var(--action);color:var(--accent-ink);border-color:var(--action)}
 
 .sc-field{margin-bottom:14px}
 .sc-field label{display:block;font:600 12px/1.2 var(--label);letter-spacing:1.5px;text-transform:uppercase;color:var(--red);margin-bottom:6px}

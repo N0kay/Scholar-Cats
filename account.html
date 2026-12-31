@@ -8,15 +8,17 @@
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="legal.css">
   <script src="config.js"></script>
   <script src="account.js"></script>
   <script src="progress.js"></script>
 </head>
 <body class="account">
   <script src="shell.js"></script>
-  <main class="wrap sc-page">
+  <main id="main-content" class="wrap sc-page">
     <div id="root"></div>
   </main>
+  <script src="site-footer.js"></script>
 
   <script>
     const root = document.getElementById('root');
@@ -31,10 +33,14 @@
       return n;
     }
 
+    let fieldSeq = 0;
     function field(labelTxt, type, placeholder, value) {
       const wrap = el('div', null, 'sc-field');
+      const id = 'sc-field-' + (++fieldSeq);
       const lbl = el('label', labelTxt);
+      lbl.htmlFor = id;
       const inp = el('input', null, 'sc-input');
+      inp.id = id;
       inp.type = type || 'text';
       if (placeholder) inp.placeholder = placeholder;
       if (value != null) inp.value = value;
@@ -53,14 +59,21 @@
       fileInp.type = 'file';
       fileInp.accept = 'image/*';
       fileInp.style.display = 'none';
+      fileInp.setAttribute('aria-label', 'Upload profile photo');
       const uploadBtn = el('button', 'Upload Photo', 'sc-btn ghost small');
       uploadBtn.type = 'button';
       uploadBtn.onclick = () => fileInp.click();
       previewRow.append(preview, uploadBtn, fileInp, el('span', 'Or pick a preset below. Uploaded photos are resized to a square.', 'sc-note'));
 
       const grid = el('div', null, 'sc-avatar-grid');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', 'Preset profile avatars');
       const refreshGrid = () => {
-        grid.querySelectorAll('.sc-avatar-opt').forEach(b => b.classList.toggle('selected', b.dataset.id === current));
+        grid.querySelectorAll('.sc-avatar-opt').forEach(b => {
+          const sel = b.dataset.id === current;
+          b.classList.toggle('selected', sel);
+          b.setAttribute('aria-pressed', String(sel));
+        });
         const nextPreview = SC.avatarNode(current, 'lg');
         preview.replaceWith(nextPreview);
         preview = nextPreview;
@@ -71,12 +84,16 @@
         b.type = 'button';
         b.dataset.id = p.id;
         b.title = p.label;
+        b.setAttribute('aria-label', p.label);
+        b.setAttribute('aria-pressed', String(current === p.id));
         b.innerHTML = p.svg;
         b.onclick = () => { current = p.id; refreshGrid(); };
         grid.append(b);
       });
 
       const err = el('p', '', 'sc-msg');
+      err.setAttribute('role', 'status');
+      err.setAttribute('aria-live', 'polite');
       fileInp.onchange = async () => {
         const file = fileInp.files && fileInp.files[0];
         if (!file) return;
@@ -120,20 +137,36 @@
       const sub = el('p', 'Sign in to track your scores.', 'sc-sub');
 
       const tabs = el('div', null, 'sc-tabs');
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', 'Account options');
       const loginTab = el('button', 'Sign In', 'sc-btn ghost small' + (authTab === 'login' ? ' active' : ''));
       const regTab = el('button', 'Create Account', 'sc-btn ghost small' + (authTab === 'register' ? ' active' : ''));
       loginTab.type = regTab.type = 'button';
+      loginTab.setAttribute('role', 'tab');
+      regTab.setAttribute('role', 'tab');
+      loginTab.setAttribute('aria-selected', String(authTab === 'login'));
+      regTab.setAttribute('aria-selected', String(authTab === 'register'));
       loginTab.onclick = () => { authTab = 'login'; renderAuthScreen(); };
       regTab.onclick = () => { authTab = 'register'; renderAuthScreen(); };
       tabs.append(loginTab, regTab);
 
-      const card = el('div', null, 'sc-card');
+      const card = el('form', null, 'sc-card');
       const msg = el('p', '', 'sc-msg');
+      msg.setAttribute('role', 'status');
+      msg.setAttribute('aria-live', 'polite');
 
       const email=field('Email','email','you@example.com');
+      email.inp.autocomplete='email';email.inp.required=true;
       const fn=field('First name','text','Jane'), ln=field('Last name','text','Doe');
-      const dn=field('Display name','text','Optional');
-      dn.inp.maxLength=32;
+      fn.inp.autocomplete='given-name';ln.inp.autocomplete='family-name';
+      const dn=field('Display name (shown on leaderboard)','text','Optional (e.g. Jane D.)');
+      dn.inp.maxLength=32;dn.inp.autocomplete='nickname';
+      const consentWrap=el('label',null,'sc-consent');
+      const consentBox=el('input');
+      consentBox.type='checkbox';consentBox.id='sc-consent';
+      const consentTxt=el('span');
+      consentTxt.innerHTML='I agree to the <a href="terms.html">Terms &amp; Conditions</a> and acknowledge the <a href="privacy.html">Privacy Policy</a>. If I am under 13, I have parent/guardian permission.';
+      consentWrap.append(consentBox,consentTxt);
       const code=field('Email sign-in code','text','Paste the code from your email');
       code.inp.autocomplete='one-time-code';code.inp.maxLength=64;
       code.wrap.hidden=true;
@@ -142,18 +175,27 @@
       let sentEmail='';
       email.inp.oninput=()=>{sentEmail='';code.wrap.hidden=true;submit.hidden=true};
       send.onclick=async()=>{
+        if(authTab==='register' && !consentBox.checked){
+          msg.textContent='Please agree to the Terms & Conditions and Privacy Policy to create an account.';
+          consentBox.focus();return;
+        }
         const address=email.inp.value.trim();
         if(!email.inp.reportValidity())return;
         send.disabled=true;msg.textContent='Sending code…';
         try{
           await SC.api({action:'email.challenge',email:address});
           sentEmail=address;code.wrap.hidden=false;submit.hidden=false;
+          code.inp.focus();
           msg.textContent='Check your email and paste the single-use code here.';
         }catch(e){msg.textContent=e.message}
         finally{send.disabled=false}
       };
       submit.onclick=async()=>{
         if(!sentEmail)return;
+        if(authTab==='register' && !consentBox.checked){
+          msg.textContent='Please agree to the Terms & Conditions and Privacy Policy to create an account.';
+          consentBox.focus();return;
+        }
         submit.disabled=true;msg.textContent='Verifying…';
         try{
           const j=await SC.api({action:'email.verify',email:sentEmail,code:code.inp.value.trim(),
@@ -166,7 +208,11 @@
           updateNavAccountLabel();renderProfile(j.user,j.achievements||[],j.summary);
         }catch(e){msg.textContent=e.message;submit.disabled=false}
       };
-      if(authTab==='register')card.append(fn.wrap,ln.wrap,dn.wrap);
+      card.onsubmit=e=>{
+        e.preventDefault();
+        if(!submit.hidden)submit.click();else send.click();
+      };
+      if(authTab==='register')card.append(fn.wrap,ln.wrap,dn.wrap,consentWrap);
       card.append(email.wrap,send,code.wrap,submit,msg);
 
       root.replaceChildren(cover, sub, tabs, card);

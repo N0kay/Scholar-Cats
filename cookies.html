@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Cookie Policy | Scholar Cats</title>
+  <link rel="icon" href="assets/cat.png">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="legal.css">
+</head>
+<body class="legal">
+  <script src="shell.js"></script>
+  <main id="main-content" class="wrap legal-page">
+    <div class="chapter-cover">
+      <div class="kicker">Scholar Cats <span>/</span> Legal</div>
+      <h1>Cookie &amp; Storage <em>Policy</em></h1>
+    </div>
+    <p class="legal-updated">Effective Date: December 30, 2026 &middot; Last Updated: December 30, 2026</p>
+
+    <section id="summary">
+      <h2>Do We Use Cookies?</h2>
+      <div class="legal-callout">
+        <p><strong>Short answer:</strong> Scholar Cats does <strong>not</strong> set advertising, analytics, or cross-site tracking cookies. Because we only use strictly necessary browser storage to run features you choose to use, a cookie consent popup banner is not required.</p>
+      </div>
+      <p>Instead of cookies, the site uses your browser&rsquo;s built-in <code>sessionStorage</code> and <code>localStorage</code> for the functional items listed below.</p>
+    </section>
+
+    <section id="inventory">
+      <h2>Browser Storage Inventory</h2>
+      <table class="legal-table">
+        <thead>
+          <tr><th>Storage Key</th><th>Type</th><th>Purpose</th><th>Duration</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>scholarcats_auth_v1</code></td>
+            <td><code>sessionStorage</code></td>
+            <td>Keeps you signed in during your current browser tab (stores your session token and basic profile display details). Automatically cleared if previously present in <code>localStorage</code>.</td>
+            <td>Cleared when the tab closes (server token expires in 8 hours).</td>
+          </tr>
+          <tr>
+            <td>Highlighters / Test session key</td>
+            <td><code>sessionStorage</code></td>
+            <td>Preserves your active quiz or host session state if you refresh the page mid-session.</td>
+            <td>Cleared when you leave the session or close the tab.</td>
+          </tr>
+          <tr>
+            <td><code>scholar-theme</code></td>
+            <td><code>localStorage</code></td>
+            <td>Remembers your dark or light theme preference.</td>
+            <td>Until you change the theme or clear site data.</td>
+          </tr>
+          <tr>
+            <td><code>quick-draft-&lt;id&gt;</code></td>
+            <td><code>localStorage</code></td>
+            <td>Saves your selected Quick Hits answers locally so you don&rsquo;t lose progress before submitting.</td>
+            <td>Removed immediately when you submit Quick Hits.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="third-party-storage">
+      <h2>Third-Party Cookies &amp; Trackers</h2>
+      <p>Scholar Cats does <strong>not</strong> load Google Analytics, Meta Pixel, ad networks, or embedded social media frames. Our backend API runs on Google Apps Script (<code>script.google.com</code>), and live study sessions use Google&rsquo;s STUN server for peer-to-peer display-name updates; those external services operate under their own privacy policies.</p>
+    </section>
+
+    <section id="manage">
+      <h2>How to Clear or Block Storage</h2>
+      <p>You can clear or block <code>localStorage</code> and <code>sessionStorage</code> at any time in your browser settings under <em>Privacy &amp; Security &rarr; Site Data</em>. Blocking <code>sessionStorage</code> will prevent signing in or remaining in a live Highlighters/Test session, while blocking <code>localStorage</code> will simply prevent remembering your theme and unsaved Quick Hits drafts.</p>
+      <p>For more details on how we handle personal information, see our <a href="privacy.html">Privacy Policy</a>.</p>
+    </section>
+  </main>
+  <script src="site-footer.js"></script>
+</body>
+</html>

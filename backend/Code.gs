@@ -84,10 +84,11 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = String(body.action || '').trim();
     const heartbeat=action==='ping' && body.score==null && body.clockOnly===true;
-    if (!heartbeat && !['leaderboard','daily.status','daily.resume','me','watch','portal','profile','listUsers','progress','danger'].includes(action) && !lock.tryLock(15000)) throw Error('Busy, please retry.');
+    if (!heartbeat && !['leaderboard','daily.status','daily.resume','me','watch','portal','profile','listUsers','progress','danger','siteContact'].includes(action) && !lock.tryLock(15000)) throw Error('Busy, please retry.');
     const handlers = {
       portal: portal_, leadership: leadership_, profile: profile_,
       progress: progress_, danger: danger_, deleteAccount: deleteAccount_,
+      siteContact: siteContact_,
       // Accounts
       'email.challenge': emailChallenge_,
       'email.verify': emailVerify_,

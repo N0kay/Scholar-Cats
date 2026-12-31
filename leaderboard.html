@@ -8,26 +8,28 @@
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="legal.css">
   <script src="config.js"></script>
   <script src="account.js"></script>
   <script src="progress.js"></script>
 </head>
 <body class="leaderboard">
   <script src="shell.js"></script>
-  <main class="wrap sc-page">
+  <main id="main-content" class="wrap sc-page">
     <div class="chapter-cover">
       <div class="kicker">Monthly standings <span>/</span> <span id="reset"></span></div>
       <h1>Leader <em>Board</em></h1>
     </div>
 
-    <div class="sc-tabs" id="source-tabs" role="tablist">
-      <button type="button" class="sc-btn ghost small active" data-tab="all">Overall</button>
-      <button type="button" class="sc-btn ghost small" data-tab="rules">Scoring Sheet</button>
+    <div class="sc-tabs" id="source-tabs" role="tablist" aria-label="Leaderboard views">
+      <button type="button" role="tab" aria-selected="true" class="sc-btn ghost small active" data-tab="all">Overall</button>
+      <button type="button" role="tab" aria-selected="false" class="sc-btn ghost small" data-tab="rules">Scoring Sheet</button>
     </div>
 
-    <p id="lb-status" class="sc-msg"></p>
+    <p id="lb-status" class="sc-msg" role="status" aria-live="polite"></p>
     <div id="lb-body"></div>
   </main>
+  <script src="site-footer.js"></script>
 
   <script>
     const lbStatus = document.getElementById('lb-status');
@@ -161,7 +163,11 @@
       const btn = e.target.closest('button[data-tab]');
       if (!btn) return;
       currentTab = btn.dataset.tab;
-      tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      tabsEl.querySelectorAll('button').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
       load();
     });
     load();
