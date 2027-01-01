@@ -783,27 +783,49 @@ function pacificNow_() {
 }
 
 function dailyQuestionsForDate_(dateStr) {
+  const attempts = readTable_(SHEETS.DAILY);
+  const today = attempts.find(r => r.date === dateStr);
+  if (today) return JSON.parse(today.questionsJson);
+
   const sh = getSpreadsheet_().getSheetByName('DailyBank');
-  let bank = [];
-  if (sh && sh.getLastRow() >= 2) {
-    bank = sh.getDataRange().getValues().slice(1).filter(r => r[0] && r[1]);
-  }
-  if (bank.length < 5) { if(typeof SECURE_DAILY_BANK==='undefined')throw Error('Private daily bank is not configured.'); bank=SECURE_DAILY_BANK; }
-  const seed = Number(dateStr.replace(/-/g, '')) || 1;
-  const focus = focus_();
-  bank = bank.slice().sort((a,b)=>Number(focus.includes(topic_(b[0])))-Number(focus.includes(topic_(a[0]))));
-  const picked = [];
-  for (let i = 0; i < 5; i++) {
-    const row = bank[(seed + i) % (focus.length ? Math.min(bank.length,Math.max(5,Math.ceil(bank.length*.65))) : bank.length)];
-    const opts = [String(row[1]), String(row[3] || 'Option B'), String(row[4] || 'Option C'), String(row[5] || 'Option D')];
-    // Deterministic shuffle
-    for (let j = opts.length - 1; j > 0; j--) {
-      const k = Math.floor(parseInt(Utilities.getUuid().slice(0,8),16)/4294967296*(j+1));
-      const tmp = opts[j]; opts[j] = opts[k]; opts[k] = tmp;
+  let bank = sh && sh.getLastRow() >= 2
+    ? sh.getDataRange().getValues().slice(1).filter(r => r[0] && r[1])
+    : [];
+  if (bank.length < 5) {
+    if (typeof SECURE_DAILY_BANK === 'undefined') {
+      throw Error('Private daily bank is not configured.');
     }
-    picked.push({ q: String(row[0]), o: opts, c: String(row[1]) });
+    bank = SECURE_DAILY_BANK;
   }
-  return picked;
+
+  const key = q => String(q).trim().toLowerCase().replace(/\s+/g, ' ');
+  bank = [...new Map(bank.map(row => [key(row[0]), row])).values()];
+  if (bank.length < 5) throw Error('Quick Hits needs five unique questions.');
+
+  const lastSeen = new Map();
+  attempts.filter(r => r.date < dateStr).forEach(r => {
+    JSON.parse(r.questionsJson || '[]').forEach(q => {
+      const id = key(q.q);
+      if (r.date > (lastSeen.get(id) || '')) lastSeen.set(id, r.date);
+    });
+  });
+  const shuffle = items => {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  };
+  const focus = focus_();
+  shuffle(bank).sort((a, b) =>
+    (lastSeen.get(key(a[0])) || '').localeCompare(lastSeen.get(key(b[0])) || '') ||
+    Number(focus.includes(topic_(b[0]))) - Number(focus.includes(topic_(a[0])))
+  );
+  return bank.slice(0, 5).map(row => ({
+    q: String(row[0]),
+    o: shuffle([row[1], row[3] || 'Option B', row[4] || 'Option C', row[5] || 'Option D'].map(String)),
+    c: String(row[1])
+  }));
 }
 
 function formatDailyAttempt_(rec, people) {
